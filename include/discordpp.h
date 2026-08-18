@@ -2743,8 +2743,9 @@ public:
 /// just an arbitrary, developer-controlled group of users that can communicate with each other.
 ///
 /// ## Managing Lobbies
-/// Lobbies can be managed through a set of @ref server_apis that are documented elsewhere, which
-/// allow you to create lobbies, add and remove users from lobbies, and delete them.
+/// Lobbies can be managed through a set of [Server
+/// APIs](https://docs.discord.com/developers/resources/lobby), which allow you to create lobbies,
+/// add and remove users from lobbies, and delete them.
 ///
 /// There is also an API to create lobbies without any server side component using the
 /// Client::CreateOrJoinLobby function, which accepts a game-generated secret and will join the user
@@ -2766,10 +2767,11 @@ public:
 /// status is set to Ready). Additionally, lobbies that are linked to a channel on Discord will not
 /// be auto deleted.
 ///
-/// You can also use the @ref server_apis to customize this timeout, it can be raised to as high as
-/// 7 days, meaning the lobby only gets deleted if no one connects to it for an entire week. This
-/// should give a good amount of permanence to lobbies when needed, but there may be rare cases
-/// where a lobby does need to be "rebuilt" if everyone is offline for an extended period.
+/// You can also use the [Server APIs](https://docs.discord.com/developers/resources/lobby) to
+/// customize this timeout, it can be raised to as high as 7 days, meaning the lobby only gets
+/// deleted if no one connects to it for an entire week. This should give a good amount of
+/// permanence to lobbies when needed, but there may be rare cases where a lobby does need to be
+/// "rebuilt" if everyone is offline for an extended period.
 ///
 /// # Membership Limits
 /// Lobbies may have a maximum of 1,000 members, and each user may be in a maximum of 200 lobbies
@@ -3036,6 +3038,12 @@ public:
     /// \brief If the message contains non-text content, such as images, videos, embeds, polls, etc,
     /// this method will return information about that content.
     std::optional<discordpp::AdditionalContent> AdditionalContent() const;
+
+    /// \brief Returns an additional display name for this message, if one was set.
+    ///
+    /// This is an optional, game-provided name (such as a character name) that the game or lobby
+    /// integration associated with the author for this lobby.
+    std::optional<std::string> AdditionalName() const;
 
     /// \brief Returns the application ID associated with this message, if any. You can use
     /// this to identify if the mesage was sent from another child application in
@@ -9701,6 +9709,20 @@ std::optional<discordpp::AdditionalContent> MessageHandle::AdditionalContent() c
         return {};
     }
     discordpp::AdditionalContent returnValue__(returnValueNative__, DiscordObjectState::Owned);
+    return returnValue__;
+}
+std::optional<std::string> MessageHandle::AdditionalName() const
+{
+    assert(state_ == DiscordObjectState::Owned);
+    bool returnIsNonNull__;
+    Discord_String returnValueNative__;
+    returnIsNonNull__ = Discord_MessageHandle_AdditionalName(&instance_, &returnValueNative__);
+    if (!returnIsNonNull__) {
+        return {};
+    }
+    std::string returnValue__(reinterpret_cast<char*>(returnValueNative__.ptr),
+                              returnValueNative__.size);
+    Discord_Free(returnValueNative__.ptr);
     return returnValue__;
 }
 std::optional<uint64_t> MessageHandle::ApplicationId() const

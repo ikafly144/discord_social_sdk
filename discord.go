@@ -357,6 +357,7 @@ var (
 	_Discord_MessageHandle_Drop                                                 func(uintptr)
 	_Discord_MessageHandle_Clone                                                func(uintptr, uintptr)
 	_Discord_MessageHandle_AdditionalContent                                    func(uintptr, uintptr) uintptr
+	_Discord_MessageHandle_AdditionalName                                       func(uintptr, uintptr) uintptr
 	_Discord_MessageHandle_ApplicationId                                        func(uintptr, uintptr) uintptr
 	_Discord_MessageHandle_Author                                               func(uintptr, uintptr) uintptr
 	_Discord_MessageHandle_AuthorId                                             func(uintptr) uint64
@@ -873,6 +874,7 @@ func registerFunctions() {
 	purego.RegisterLibFunc(&_Discord_MessageHandle_Drop, libHandle, "Discord_MessageHandle_Drop")
 	purego.RegisterLibFunc(&_Discord_MessageHandle_Clone, libHandle, "Discord_MessageHandle_Clone")
 	purego.RegisterLibFunc(&_Discord_MessageHandle_AdditionalContent, libHandle, "Discord_MessageHandle_AdditionalContent")
+	purego.RegisterLibFunc(&_Discord_MessageHandle_AdditionalName, libHandle, "Discord_MessageHandle_AdditionalName")
 	purego.RegisterLibFunc(&_Discord_MessageHandle_ApplicationId, libHandle, "Discord_MessageHandle_ApplicationId")
 	purego.RegisterLibFunc(&_Discord_MessageHandle_Author, libHandle, "Discord_MessageHandle_Author")
 	purego.RegisterLibFunc(&_Discord_MessageHandle_AuthorId, libHandle, "Discord_MessageHandle_AuthorId")
@@ -2251,18 +2253,6 @@ func gateway_uint64_t_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
 	}
 	cb := cbRaw.(func(uint64))
 	cb(uint64(arg0))
-	return 0
-}
-
-func gateway_voidPtr(arg0 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg0]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func())
-	cb()
 	return 0
 }
 
@@ -4783,6 +4773,12 @@ func (self *MessageHandle) Clone(Other *MessageHandle) {
 func (self *MessageHandle) AdditionalContent() (AdditionalContent, bool) {
 	var res_out AdditionalContent
 	res_c := _Discord_MessageHandle_AdditionalContent(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
+	return res_out, res_c != 0
+}
+
+func (self *MessageHandle) AdditionalName() (string, bool) {
+	var res_out string
+	res_c := _Discord_MessageHandle_AdditionalName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
 	return res_out, res_c != 0
 }
 
