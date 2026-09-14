@@ -384,6 +384,28 @@ var (
 	_Discord_AudioDevice_Name                                                   func(uintptr, uintptr)
 	_Discord_AudioDevice_SetIsDefault                                           func(uintptr, uintptr)
 	_Discord_AudioDevice_IsDefault                                              func(uintptr) uintptr
+	_Discord_VoiceSettings_Drop                                                 func(uintptr)
+	_Discord_VoiceSettings_Clone                                                func(uintptr, uintptr)
+	_Discord_VoiceSettings_SetSelfMute                                          func(uintptr, uintptr)
+	_Discord_VoiceSettings_SelfMute                                             func(uintptr) uintptr
+	_Discord_VoiceSettings_SetSelfDeaf                                          func(uintptr, uintptr)
+	_Discord_VoiceSettings_SelfDeaf                                             func(uintptr) uintptr
+	_Discord_VoiceSettings_SetInputMode                                         func(uintptr, VoiceInputModeType)
+	_Discord_VoiceSettings_InputMode                                            func(uintptr) VoiceInputModeType
+	_Discord_VoiceSettings_SetPttKey                                            func(uintptr, uintptr)
+	_Discord_VoiceSettings_PttKey                                               func(uintptr, uintptr)
+	_Discord_VoiceSettings_SetInputVolume                                       func(uintptr, float32)
+	_Discord_VoiceSettings_InputVolume                                          func(uintptr) float32
+	_Discord_VoiceSettings_SetOutputVolume                                      func(uintptr, float32)
+	_Discord_VoiceSettings_OutputVolume                                         func(uintptr) float32
+	_Discord_VoiceSettings_SetAutomaticGainControl                              func(uintptr, uintptr)
+	_Discord_VoiceSettings_AutomaticGainControl                                 func(uintptr) uintptr
+	_Discord_VoiceSettings_SetEchoCancellation                                  func(uintptr, uintptr)
+	_Discord_VoiceSettings_EchoCancellation                                     func(uintptr) uintptr
+	_Discord_VoiceSettings_SetNoiseSuppression                                  func(uintptr, uintptr)
+	_Discord_VoiceSettings_NoiseSuppression                                     func(uintptr) uintptr
+	_Discord_VoiceSettings_SetNoiseCancellation                                 func(uintptr, uintptr)
+	_Discord_VoiceSettings_NoiseCancellation                                    func(uintptr) uintptr
 	_Discord_UserMessageSummary_Drop                                            func(uintptr)
 	_Discord_UserMessageSummary_Clone                                           func(uintptr, uintptr)
 	_Discord_UserMessageSummary_LastMessageId                                   func(uintptr) uint64
@@ -430,6 +452,7 @@ var (
 	_Discord_Client_GetOutputVolume                                             func(uintptr) float32
 	_Discord_Client_GetSelfDeafAll                                              func(uintptr) uintptr
 	_Discord_Client_GetSelfMuteAll                                              func(uintptr) uintptr
+	_Discord_Client_GetVoiceSettings                                            func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_SetAecDump                                                  func(uintptr, uintptr)
 	_Discord_Client_SetAutomaticGainControl                                     func(uintptr, uintptr)
 	_Discord_Client_SetDeviceChangeCallback                                     func(uintptr, uintptr, uintptr, uintptr)
@@ -449,6 +472,7 @@ var (
 	_Discord_Client_SetSpeakerMode                                              func(uintptr, uintptr) uintptr
 	_Discord_Client_SetThreadPriority                                           func(uintptr, ClientThread, int32)
 	_Discord_Client_SetVoiceParticipantChangedCallback                          func(uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SetVoiceSettingsUpdatedCallback                             func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_ShowAudioRoutePicker                                        func(uintptr) uintptr
 	_Discord_Client_StartCall                                                   func(uintptr, uint64, uintptr) uintptr
 	_Discord_Client_StartCallWithAudioCallbacks                                 func(uintptr, uint64, uintptr, uintptr, uintptr, uintptr, uintptr, uintptr, uintptr) uintptr
@@ -901,6 +925,28 @@ func registerFunctions() {
 	purego.RegisterLibFunc(&_Discord_AudioDevice_Name, libHandle, "Discord_AudioDevice_Name")
 	purego.RegisterLibFunc(&_Discord_AudioDevice_SetIsDefault, libHandle, "Discord_AudioDevice_SetIsDefault")
 	purego.RegisterLibFunc(&_Discord_AudioDevice_IsDefault, libHandle, "Discord_AudioDevice_IsDefault")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_Drop, libHandle, "Discord_VoiceSettings_Drop")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_Clone, libHandle, "Discord_VoiceSettings_Clone")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SetSelfMute, libHandle, "Discord_VoiceSettings_SetSelfMute")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SelfMute, libHandle, "Discord_VoiceSettings_SelfMute")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SetSelfDeaf, libHandle, "Discord_VoiceSettings_SetSelfDeaf")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SelfDeaf, libHandle, "Discord_VoiceSettings_SelfDeaf")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SetInputMode, libHandle, "Discord_VoiceSettings_SetInputMode")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_InputMode, libHandle, "Discord_VoiceSettings_InputMode")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SetPttKey, libHandle, "Discord_VoiceSettings_SetPttKey")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_PttKey, libHandle, "Discord_VoiceSettings_PttKey")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SetInputVolume, libHandle, "Discord_VoiceSettings_SetInputVolume")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_InputVolume, libHandle, "Discord_VoiceSettings_InputVolume")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SetOutputVolume, libHandle, "Discord_VoiceSettings_SetOutputVolume")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_OutputVolume, libHandle, "Discord_VoiceSettings_OutputVolume")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SetAutomaticGainControl, libHandle, "Discord_VoiceSettings_SetAutomaticGainControl")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_AutomaticGainControl, libHandle, "Discord_VoiceSettings_AutomaticGainControl")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SetEchoCancellation, libHandle, "Discord_VoiceSettings_SetEchoCancellation")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_EchoCancellation, libHandle, "Discord_VoiceSettings_EchoCancellation")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SetNoiseSuppression, libHandle, "Discord_VoiceSettings_SetNoiseSuppression")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_NoiseSuppression, libHandle, "Discord_VoiceSettings_NoiseSuppression")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_SetNoiseCancellation, libHandle, "Discord_VoiceSettings_SetNoiseCancellation")
+	purego.RegisterLibFunc(&_Discord_VoiceSettings_NoiseCancellation, libHandle, "Discord_VoiceSettings_NoiseCancellation")
 	purego.RegisterLibFunc(&_Discord_UserMessageSummary_Drop, libHandle, "Discord_UserMessageSummary_Drop")
 	purego.RegisterLibFunc(&_Discord_UserMessageSummary_Clone, libHandle, "Discord_UserMessageSummary_Clone")
 	purego.RegisterLibFunc(&_Discord_UserMessageSummary_LastMessageId, libHandle, "Discord_UserMessageSummary_LastMessageId")
@@ -947,6 +993,7 @@ func registerFunctions() {
 	purego.RegisterLibFunc(&_Discord_Client_GetOutputVolume, libHandle, "Discord_Client_GetOutputVolume")
 	purego.RegisterLibFunc(&_Discord_Client_GetSelfDeafAll, libHandle, "Discord_Client_GetSelfDeafAll")
 	purego.RegisterLibFunc(&_Discord_Client_GetSelfMuteAll, libHandle, "Discord_Client_GetSelfMuteAll")
+	purego.RegisterLibFunc(&_Discord_Client_GetVoiceSettings, libHandle, "Discord_Client_GetVoiceSettings")
 	purego.RegisterLibFunc(&_Discord_Client_SetAecDump, libHandle, "Discord_Client_SetAecDump")
 	purego.RegisterLibFunc(&_Discord_Client_SetAutomaticGainControl, libHandle, "Discord_Client_SetAutomaticGainControl")
 	purego.RegisterLibFunc(&_Discord_Client_SetDeviceChangeCallback, libHandle, "Discord_Client_SetDeviceChangeCallback")
@@ -966,6 +1013,7 @@ func registerFunctions() {
 	purego.RegisterLibFunc(&_Discord_Client_SetSpeakerMode, libHandle, "Discord_Client_SetSpeakerMode")
 	purego.RegisterLibFunc(&_Discord_Client_SetThreadPriority, libHandle, "Discord_Client_SetThreadPriority")
 	purego.RegisterLibFunc(&_Discord_Client_SetVoiceParticipantChangedCallback, libHandle, "Discord_Client_SetVoiceParticipantChangedCallback")
+	purego.RegisterLibFunc(&_Discord_Client_SetVoiceSettingsUpdatedCallback, libHandle, "Discord_Client_SetVoiceSettingsUpdatedCallback")
 	purego.RegisterLibFunc(&_Discord_Client_ShowAudioRoutePicker, libHandle, "Discord_Client_ShowAudioRoutePicker")
 	purego.RegisterLibFunc(&_Discord_Client_StartCall, libHandle, "Discord_Client_StartCall")
 	purego.RegisterLibFunc(&_Discord_Client_StartCallWithAudioCallbacks, libHandle, "Discord_Client_StartCallWithAudioCallbacks")
@@ -1413,6 +1461,18 @@ func gateway_Discord_Client_GetUserGuildsCallback(arg0 uintptr, arg1 uintptr, ar
 	}
 	cb := cbRaw.(ClientGetUserGuildsCallback)
 	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]GuildMinimal)(unsafe.Pointer(arg1)))
+	return 0
+}
+
+func gateway_Discord_Client_GetVoiceSettingsCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientGetVoiceSettingsCallback)
+	cb((*ClientResult)(unsafe.Pointer(arg0)), (*VoiceSettings)(unsafe.Pointer(arg1)))
 	return 0
 }
 
@@ -1920,6 +1980,18 @@ func gateway_Discord_Client_VoiceParticipantChangedCallback(arg0 uintptr, arg1 u
 	return 0
 }
 
+func gateway_Discord_Client_VoiceSettingsUpdatedCallback(arg0 uintptr, arg1 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg1]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientVoiceSettingsUpdatedCallback)
+	cb((*VoiceSettings)(unsafe.Pointer(arg0)))
+	return 0
+}
+
 func gateway_Discord_ActivityInvitePtr_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
 	callbackMu.Lock()
 	cbRaw, ok := callbackRegistry[arg1]
@@ -2088,6 +2160,18 @@ func gateway_Discord_ClientResultPtr_Discord_UserMessageSummarySpan_voidPtr(arg0
 	return 0
 }
 
+func gateway_Discord_ClientResultPtr_Discord_VoiceSettingsPtr_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(func(*ClientResult, *VoiceSettings))
+	cb((*ClientResult)(unsafe.Pointer(arg0)), (*VoiceSettings)(unsafe.Pointer(arg1)))
+	return 0
+}
+
 func gateway_Discord_ClientResultPtr_uint64_t_Discord_String_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr) uintptr {
 	callbackMu.Lock()
 	cbRaw, ok := callbackRegistry[arg3]
@@ -2157,6 +2241,18 @@ func gateway_Discord_String_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
 	}
 	cb := cbRaw.(func(string))
 	cb(discordStringToString((*String)(unsafe.Pointer(arg0))))
+	return 0
+}
+
+func gateway_Discord_VoiceSettingsPtr_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg1]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(func(*VoiceSettings))
+	cb((*VoiceSettings)(unsafe.Pointer(arg0)))
 	return 0
 }
 
@@ -2599,6 +2695,13 @@ const (
 	UserHandleAvatarTypeWebp UserHandleAvatarType = 1
 	UserHandleAvatarTypePng  UserHandleAvatarType = 2
 	UserHandleAvatarTypeJpeg UserHandleAvatarType = 3
+)
+
+type VoiceInputModeType int32
+
+const (
+	VoiceInputModeTypeVoiceActivity VoiceInputModeType = 0
+	VoiceInputModeTypePushToTalk    VoiceInputModeType = 1
 )
 
 type Activity struct {
@@ -3103,6 +3206,10 @@ type VADThresholdSettings struct {
 	opaque unsafe.Pointer
 }
 
+type VoiceSettings struct {
+	opaque unsafe.Pointer
+}
+
 type VoiceStateHandle struct {
 	opaque unsafe.Pointer
 }
@@ -3160,6 +3267,8 @@ type ClientGetLobbyMessagesCallback func(Result *ClientResult, Messages []Messag
 type ClientGetOutputDevicesCallback func(Devices []AudioDevice)
 
 type ClientGetUserGuildsCallback func(Result *ClientResult, Guilds []GuildMinimal)
+
+type ClientGetVoiceSettingsCallback func(Result *ClientResult, Settings *VoiceSettings)
 
 type ClientIsDiscordAppInstalledCallback func(Installed bool)
 
@@ -3244,6 +3353,8 @@ type ClientUserMessagesWithLimitCallback func(Result *ClientResult, Messages []M
 type ClientUserUpdatedCallback func(UserId uint64)
 
 type ClientVoiceParticipantChangedCallback func(LobbyId uint64, MemberId uint64, Added bool)
+
+type ClientVoiceSettingsUpdatedCallback func(Settings *VoiceSettings)
 
 type FreeFn func(Ptr unsafe.Pointer)
 
@@ -4925,6 +5036,130 @@ func (self *AudioDevice) IsDefault() bool {
 	return res_c != 0
 }
 
+func (self *VoiceSettings) Drop() {
+	_Discord_VoiceSettings_Drop(uintptr(unsafe.Pointer(self)))
+}
+
+func (self *VoiceSettings) Clone(Arg0 *VoiceSettings) {
+	_Discord_VoiceSettings_Clone(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Arg0)))
+}
+
+func (self *VoiceSettings) SetSelfMute(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_VoiceSettings_SetSelfMute(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *VoiceSettings) SelfMute() bool {
+	res_c := _Discord_VoiceSettings_SelfMute(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
+func (self *VoiceSettings) SetSelfDeaf(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_VoiceSettings_SetSelfDeaf(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *VoiceSettings) SelfDeaf() bool {
+	res_c := _Discord_VoiceSettings_SelfDeaf(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
+func (self *VoiceSettings) SetInputMode(Value VoiceInputModeType) {
+	_Discord_VoiceSettings_SetInputMode(uintptr(unsafe.Pointer(self)), VoiceInputModeType(Value))
+}
+
+func (self *VoiceSettings) InputMode() VoiceInputModeType {
+	res_c := _Discord_VoiceSettings_InputMode(uintptr(unsafe.Pointer(self)))
+	return VoiceInputModeType(res_c)
+}
+
+func (self *VoiceSettings) SetPttKey(Value string) {
+	c_Value := stringToDiscordString(Value)
+	_Discord_VoiceSettings_SetPttKey(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+}
+
+func (self *VoiceSettings) PttKey() string {
+	var res_out string
+	_Discord_VoiceSettings_PttKey(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
+	return res_out
+}
+
+func (self *VoiceSettings) SetInputVolume(Value float32) {
+	_Discord_VoiceSettings_SetInputVolume(uintptr(unsafe.Pointer(self)), float32(Value))
+}
+
+func (self *VoiceSettings) InputVolume() float32 {
+	res_c := _Discord_VoiceSettings_InputVolume(uintptr(unsafe.Pointer(self)))
+	return float32(res_c)
+}
+
+func (self *VoiceSettings) SetOutputVolume(Value float32) {
+	_Discord_VoiceSettings_SetOutputVolume(uintptr(unsafe.Pointer(self)), float32(Value))
+}
+
+func (self *VoiceSettings) OutputVolume() float32 {
+	res_c := _Discord_VoiceSettings_OutputVolume(uintptr(unsafe.Pointer(self)))
+	return float32(res_c)
+}
+
+func (self *VoiceSettings) SetAutomaticGainControl(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_VoiceSettings_SetAutomaticGainControl(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *VoiceSettings) AutomaticGainControl() bool {
+	res_c := _Discord_VoiceSettings_AutomaticGainControl(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
+func (self *VoiceSettings) SetEchoCancellation(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_VoiceSettings_SetEchoCancellation(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *VoiceSettings) EchoCancellation() bool {
+	res_c := _Discord_VoiceSettings_EchoCancellation(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
+func (self *VoiceSettings) SetNoiseSuppression(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_VoiceSettings_SetNoiseSuppression(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *VoiceSettings) NoiseSuppression() bool {
+	res_c := _Discord_VoiceSettings_NoiseSuppression(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
+func (self *VoiceSettings) SetNoiseCancellation(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_VoiceSettings_SetNoiseCancellation(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *VoiceSettings) NoiseCancellation() bool {
+	res_c := _Discord_VoiceSettings_NoiseCancellation(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
 func (self *UserMessageSummary) Drop() {
 	_Discord_UserMessageSummary_Drop(uintptr(unsafe.Pointer(self)))
 }
@@ -5167,6 +5402,12 @@ func (self *Client) GetSelfMuteAll() bool {
 	return res_c != 0
 }
 
+func (self *Client) GetVoiceSettings(Cb ClientGetVoiceSettingsCallback) {
+	cb_Cb := purego.NewCallback(gateway_Discord_Client_GetVoiceSettingsCallback)
+	ptr_cb__userData := registerCallback(Cb)
+	_Discord_Client_GetVoiceSettings(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+}
+
 func (self *Client) SetAecDump(On bool) {
 	var b_On uintptr
 	if On {
@@ -5298,6 +5539,12 @@ func (self *Client) SetVoiceParticipantChangedCallback(Cb ClientVoiceParticipant
 	cb_Cb := purego.NewCallback(gateway_Discord_Client_VoiceParticipantChangedCallback)
 	ptr_cb__userData := registerCallback(Cb)
 	_Discord_Client_SetVoiceParticipantChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+}
+
+func (self *Client) SetVoiceSettingsUpdatedCallback(Callback ClientVoiceSettingsUpdatedCallback) {
+	cb_Callback := purego.NewCallback(gateway_Discord_Client_VoiceSettingsUpdatedCallback)
+	ptr_callback__userData := registerCallback(Callback)
+	_Discord_Client_SetVoiceSettingsUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Callback, 0, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) ShowAudioRoutePicker() bool {
