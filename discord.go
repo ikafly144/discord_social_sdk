@@ -1812,7 +1812,7 @@ type AuthorizationCodeVerifier struct {
 }
 
 type Call struct {
-	opaque unsafe.Pointer
+	opaque [3]unsafe.Pointer
 }
 
 type CallInfoHandle struct {

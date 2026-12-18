@@ -35,12 +35,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"unsafe"
 )
+
+var fixedArrayRe = regexp.MustCompile(`^(.*?)\s*\[\s*(\d+)\s*\]$`)
 
 type Generator struct {
 	enums     map[string]Enum
@@ -60,9 +64,10 @@ type EnumValue struct {
 }
 
 type Struct struct {
-	Name     string
-	IsOpaque bool
-	Fields   []Field
+	Name           string
+	IsOpaque       bool
+	OpaqueArrayLen int
+	Fields         []Field
 }
 
 type Field struct {
@@ -226,6 +231,11 @@ func (g *Generator) parseStruct(cursorID C.int) {
 
 	if len(s.Fields) == 1 && s.Fields[0].Name == "opaque" {
 		s.IsOpaque = true
+		if m := fixedArrayRe.FindStringSubmatch(strings.TrimSpace(s.Fields[0].Type)); len(m) == 3 {
+			if n, err := strconv.Atoi(m[2]); err == nil && n > 0 {
+				s.OpaqueArrayLen = n
+			}
+		}
 	}
 
 	if _, ok := g.structs[name]; ok {
@@ -572,6 +582,10 @@ func toGoType(typeName string) string {
 func (g *Generator) mapCTypeStringToGo(cType string) string {
 	cType = strings.TrimPrefix(cType, "const ")
 	cType = strings.TrimSuffix(cType, " const")
+	if m := fixedArrayRe.FindStringSubmatch(strings.TrimSpace(cType)); len(m) == 3 {
+		elem := g.mapCTypeStringToGo(strings.TrimSpace(m[1]))
+		return fmt.Sprintf("[%s]%s", m[2], toGoType(elem))
+	}
 	if ok, elem := g.isSpanType(cType); ok {
 		return "[]" + elem
 	}
@@ -791,7 +805,11 @@ func (g *Generator) generate() {
 			continue
 		}
 		if s.IsOpaque {
-			fmt.Fprintf(&buf, "type %s struct {\n\topaque unsafe.Pointer\n}\n\n", goStructName)
+			if s.OpaqueArrayLen > 1 {
+				fmt.Fprintf(&buf, "type %s struct {\n\topaque [%d]unsafe.Pointer\n}\n\n", goStructName, s.OpaqueArrayLen)
+			} else {
+				fmt.Fprintf(&buf, "type %s struct {\n\topaque unsafe.Pointer\n}\n\n", goStructName)
+			}
 			if hasInit[name] && hasDrop[name] {
 				fmt.Fprintf(&buf, "func New%s() *%s {\n\ts := &%s{}\n\ts.Init()\n\truntime.SetFinalizer(s, (*%s).Drop)\n\treturn s\n}\n\n", goStructName, goStructName, goStructName, goStructName)
 			}
