@@ -98,6 +98,7 @@ func readABIProperties(p abiProperties) map[string]string {
 }
 
 const abiTestCSource = `
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
@@ -178,6 +179,20 @@ void trigger_token_exchange(TokenExchangeCB cb, void* userData) {
     DString refresh = {(uint8_t*)"tok-refresh", 11};
     DString scopes = {(uint8_t*)"identify email", 14};
     cb((void*)0xCAFE, access, refresh, 3, 3600, scopes, userData);
+}
+
+typedef struct {
+    uintptr_t opaque;
+} DHandle;
+
+bool fill_handle_out(void* self, DHandle* out) {
+    if (self == NULL || out == NULL) return false;
+    out->opaque = (uintptr_t)0xCAFEBABEULL;
+    return true;
+}
+
+uint64_t return_false_with_dirty_upper_rax(void) {
+    return 0x123456789ABCDE00ULL;
 }
 `
 
@@ -300,5 +315,68 @@ func TestLinuxAMD64ABIStructByValueAndCallbacks(t *testing.T) {
 		gotAcc != "tok-access" || gotRef != "tok-refresh" || gotScopes != "identify email" {
 		t.Fatalf("token exchange callback mismatch: res=%#x ud=%d type=%d exp=%d acc=%q ref=%q scopes=%q",
 			gotRes, gotUD, gotType, gotExpires, gotAcc, gotRef, gotScopes)
+	}
+}
+
+func growStackAndCallFill(depth int, fn func(unsafe.Pointer, unsafe.Pointer) bool) (uintptr, bool) {
+	if depth > 0 {
+		var pad [256]byte
+		pad[0] = byte(depth)
+		runtime.KeepAlive(pad)
+		return growStackAndCallFill(depth-1, fn)
+	}
+	var self uintptr = 0x1234
+	var out uintptr
+	ok := fn(unsafe.Pointer(&self), unsafe.Pointer(&out))
+	runtime.KeepAlive(self)
+	return out, ok
+}
+
+func TestStackGrowthOutPointerAndBoolReturn(t *testing.T) {
+	dir := t.TempDir()
+	cPath := filepath.Join(dir, "stackprobe.c")
+	soPath := filepath.Join(dir, "libstackprobe.so")
+	if err := os.WriteFile(cPath, []byte(abiTestCSource), 0644); err != nil {
+		t.Fatalf("write C source: %v", err)
+	}
+	if out, err := exec.Command("gcc", "-shared", "-fPIC", "-o", soPath, cPath).CombinedOutput(); err != nil {
+		t.Fatalf("compile shared lib: %v\n%s", err, string(out))
+	}
+
+	lib, err := purego.Dlopen(soPath, purego.RTLD_NOW)
+	if err != nil {
+		t.Fatalf("dlopen: %v", err)
+	}
+	defer func() { _ = purego.Dlclose(lib) }()
+
+	var (
+		fnFillHandle func(unsafe.Pointer, unsafe.Pointer) bool
+		fnDirtyFalse func() bool
+	)
+	purego.RegisterLibFunc(&fnFillHandle, lib, "fill_handle_out")
+	purego.RegisterLibFunc(&fnDirtyFalse, lib, "return_false_with_dirty_upper_rax")
+
+	if fnDirtyFalse() {
+		t.Fatalf("return_false_with_dirty_upper_rax returned true, want false")
+	}
+
+	errCh := make(chan string, 200)
+	doneCh := make(chan struct{}, 200)
+	for i := 0; i < 200; i++ {
+		depth := i % 16
+		go func(d int) {
+			defer func() { doneCh <- struct{}{} }()
+			got, ok := growStackAndCallFill(d, fnFillHandle)
+			if !ok || got != 0xCAFEBABE {
+				errCh <- "fill_handle_out mismatch"
+			}
+		}(depth)
+	}
+	for i := 0; i < 200; i++ {
+		<-doneCh
+	}
+	close(errCh)
+	for msg := range errCh {
+		t.Fatal(msg)
 	}
 }

@@ -610,26 +610,27 @@ func (g *Generator) isValueStructArg(goType, cType string) (string, bool) {
 	return "", false
 }
 
-func (g *Generator) mapToFFIType(goType, cType string) string {
+func (g *Generator) mapToFFIArgType(argName, goType, cType string) string {
+	if strings.Contains(argName, "userData") || strings.Contains(argName, "userDataFree") {
+		return "uintptr"
+	}
+	if _, ok := g.callbacks[goType]; ok || strings.HasSuffix(goType, "Fn") || strings.HasSuffix(goType, "Callback") {
+		return "uintptr"
+	}
 	if structType, ok := g.isValueStructArg(goType, cType); ok {
 		return structType
 	}
-	if goType == "string" || strings.HasPrefix(goType, "*") {
-		return "uintptr"
-	}
-	if _, ok := g.callbacks[goType]; ok {
-		return "uintptr"
+	if goType == "string" || strings.HasPrefix(goType, "*") || goType == "unsafe.Pointer" {
+		return "unsafe.Pointer"
 	}
 	if goType == "bool" {
-		return "uintptr"
-	}
-	if goType == "unsafe.Pointer" {
-		return "uintptr"
-	}
-	if strings.HasSuffix(goType, "Fn") || strings.HasSuffix(goType, "Callback") {
-		return "uintptr"
+		return "bool"
 	}
 	return goType
+}
+
+func (g *Generator) mapToFFIReturnType(goType, cType string) string {
+	return g.mapToFFIArgType("", goType, cType)
 }
 
 func (g *Generator) generate() {
@@ -664,7 +665,7 @@ func (g *Generator) generate() {
 		fmt.Fprintf(&buf, "\t_%s func(", f.Name)
 		first := true
 		if f.ReturnsStruct && runtime.GOARCH == "amd64" {
-			buf.WriteString("uintptr") // The out-pointer for struct return
+			buf.WriteString("unsafe.Pointer") // The out-pointer for struct return
 			first = false
 		}
 		for _, arg := range f.Args {
@@ -672,19 +673,19 @@ func (g *Generator) generate() {
 				buf.WriteString(", ")
 			}
 			first = false
-			t := g.mapToFFIType(arg.Type, arg.CType)
+			t := g.mapToFFIArgType(arg.Name, arg.Type, arg.CType)
 			buf.WriteString(toGoType(t))
 		}
 		if f.OutArg != nil {
 			if !first {
 				buf.WriteString(", ")
 			}
-			buf.WriteString("uintptr")
+			buf.WriteString("unsafe.Pointer")
 		}
 		buf.WriteString(")")
 		if f.ReturnType != "" && !f.ReturnsStruct {
 			buf.WriteString(" ")
-			buf.WriteString(toGoType(g.mapToFFIType(f.ReturnType, f.CReturnType)))
+			buf.WriteString(toGoType(g.mapToFFIReturnType(f.ReturnType, f.CReturnType)))
 		}
 		buf.WriteString("\n")
 	}
@@ -723,7 +724,7 @@ func (g *Generator) generate() {
 		}
 	}
 
-	buf.WriteString("func registerCallback(cb interface{}) unsafe.Pointer {\n\tcallbackMu.Lock()\n\tdefer callbackMu.Unlock()\n\tcallbackRegistryIdx++\n\tcallbackRegistry[callbackRegistryIdx] = cb\n\treturn unsafe.Pointer(callbackRegistryIdx)\n}\n\n")
+	buf.WriteString("func registerCallback(cb interface{}) uintptr {\n\tcallbackMu.Lock()\n\tdefer callbackMu.Unlock()\n\tcallbackRegistryIdx++\n\tcallbackRegistry[callbackRegistryIdx] = cb\n\treturn callbackRegistryIdx\n}\n\n")
 	buf.WriteString("func gateway_freeUserData(userData uintptr) uintptr {\n\tif userData != 0 {\n\t\tcallbackMu.Lock()\n\t\tdelete(callbackRegistry, userData)\n\t\tcallbackMu.Unlock()\n\t}\n\treturn 0\n}\n\n")
 	buf.WriteString("func getFreeUserDataCallbackPtr() uintptr {\n\tcbOnce_freeUserData.Do(func() {\n\t\tcbPtr_freeUserData = purego.NewCallback(gateway_freeUserData)\n\t})\n\treturn cbPtr_freeUserData\n}\n\n")
 
@@ -919,7 +920,7 @@ func (g *Generator) generate() {
 		var callArgs []string
 		var keepAlives []string
 		if f.ReturnsStruct && runtime.GOARCH == "amd64" {
-			callArgs = append(callArgs, "uintptr(unsafe.Pointer(&res_ret))")
+			callArgs = append(callArgs, "unsafe.Pointer(&res_ret)")
 		}
 		for idx, arg := range f.Args {
 			argVar := sanitizeGoName(arg.Name)
@@ -941,14 +942,14 @@ func (g *Generator) generate() {
 				targetCb := g.findCallbackForUserData(f.Args, idx, "userData")
 				if targetCb != nil {
 					cbVar := sanitizeGoName(targetCb.Name)
-					fmt.Fprintf(&buf, "\tvar ptr_%s unsafe.Pointer\n\tif %s != nil { ptr_%s = registerCallback(%s) }\n", arg.Name, cbVar, arg.Name, cbVar)
-					callArgs = append(callArgs, fmt.Sprintf("uintptr(ptr_%s)", arg.Name))
+					fmt.Fprintf(&buf, "\tvar ptr_%s uintptr\n\tif %s != nil { ptr_%s = registerCallback(%s) }\n", arg.Name, cbVar, arg.Name, cbVar)
+					callArgs = append(callArgs, fmt.Sprintf("ptr_%s", arg.Name))
 				} else {
 					callArgs = append(callArgs, "0")
 				}
 				continue
 			}
-			targetFFIType := toGoType(g.mapToFFIType(arg.Type, arg.CType))
+			targetFFIType := toGoType(g.mapToFFIArgType(arg.Name, arg.Type, arg.CType))
 			if _, ok := g.callbacks[arg.Type]; ok {
 				fmt.Fprintf(&buf, "\tvar cb_%s uintptr\n\tif %s != nil { cb_%s = getGateway%s() }\n", argVar, argVar, argVar, sanitizeGoName(arg.Type))
 				callArgs = append(callArgs, fmt.Sprintf("cb_%s", argVar))
@@ -957,7 +958,7 @@ func (g *Generator) generate() {
 			if arg.Type == "string" {
 				fmt.Fprintf(&buf, "\tc_%s := stringToDiscordString(%s)\n", argVar, argVar)
 				if strings.HasSuffix(arg.CType, "*") {
-					callArgs = append(callArgs, fmt.Sprintf("uintptr(unsafe.Pointer(&c_%s))", argVar))
+					callArgs = append(callArgs, fmt.Sprintf("unsafe.Pointer(&c_%s)", argVar))
 					keepAlives = append(keepAlives, argVar, "&c_"+argVar)
 				} else {
 					callArgs = append(callArgs, fmt.Sprintf("c_%s", argVar))
@@ -967,7 +968,7 @@ func (g *Generator) generate() {
 				spanGoType := toGoType(arg.CType)
 				fmt.Fprintf(&buf, "\tc_%s := sliceTo%s(%s)\n", argVar, spanGoType, argVar)
 				if strings.HasSuffix(arg.CType, "*") {
-					callArgs = append(callArgs, fmt.Sprintf("uintptr(unsafe.Pointer(&c_%s))", argVar))
+					callArgs = append(callArgs, fmt.Sprintf("unsafe.Pointer(&c_%s)", argVar))
 					keepAlives = append(keepAlives, argVar, "&c_"+argVar)
 				} else {
 					callArgs = append(callArgs, fmt.Sprintf("c_%s", argVar))
@@ -975,22 +976,21 @@ func (g *Generator) generate() {
 				}
 			} else if g.isKnownStruct(arg.Type) {
 				if strings.HasSuffix(arg.CType, "*") {
-					callArgs = append(callArgs, fmt.Sprintf("uintptr(unsafe.Pointer(&%s))", argVar))
+					callArgs = append(callArgs, fmt.Sprintf("unsafe.Pointer(&%s)", argVar))
 				} else {
 					callArgs = append(callArgs, argVar)
 				}
 				keepAlives = append(keepAlives, "&"+argVar)
 			} else if strings.HasPrefix(arg.Type, "*") {
-				callArgs = append(callArgs, fmt.Sprintf("uintptr(unsafe.Pointer(%s))", argVar))
-			} else if arg.IsBool {
-				fmt.Fprintf(&buf, "\tvar b_%s uintptr\n\tif %s { b_%s = 1 }\n", argVar, argVar, argVar)
-				callArgs = append(callArgs, fmt.Sprintf("b_%s", argVar))
+				callArgs = append(callArgs, fmt.Sprintf("unsafe.Pointer(%s)", argVar))
+			} else if arg.Type == "unsafe.Pointer" || arg.IsBool {
+				callArgs = append(callArgs, argVar)
 			} else {
 				callArgs = append(callArgs, fmt.Sprintf("%s(%s)", targetFFIType, argVar))
 			}
 		}
 		if f.OutArg != nil {
-			callArgs = append(callArgs, "uintptr(unsafe.Pointer(&res_out))")
+			callArgs = append(callArgs, "unsafe.Pointer(&res_out)")
 		}
 		callStr := fmt.Sprintf("_%s(%s)", f.Name, strings.Join(callArgs, ", "))
 		if f.ReturnType == "" || f.ReturnsStruct {
@@ -1012,7 +1012,7 @@ func (g *Generator) generate() {
 		if f.OutArg != nil {
 			if f.OutArg.Type == "string" {
 				if f.ReturnIsBool {
-					buf.WriteString("\tvar out_val string\n\tif res_c != 0 {\n\t\tout_val = discordStringToStringAndFree(&res_out)\n\t}\n")
+					buf.WriteString("\tvar out_val string\n\tif res_c {\n\t\tout_val = discordStringToStringAndFree(&res_out)\n\t}\n")
 					retVars = append(retVars, "out_val")
 				} else {
 					retVars = append(retVars, "discordStringToStringAndFree(&res_out)")
@@ -1021,7 +1021,7 @@ func (g *Generator) generate() {
 				spanGoType := toGoType(f.OutArg.CType)
 				if f.ReturnIsBool {
 					goOutType := toGoType(f.OutArg.Type)
-					fmt.Fprintf(&buf, "\tvar out_val %s\n\tif res_c != 0 {\n\t\tout_val = %sToSliceAndFree(res_out)\n\t}\n", goOutType, spanGoType)
+					fmt.Fprintf(&buf, "\tvar out_val %s\n\tif res_c {\n\t\tout_val = %sToSliceAndFree(res_out)\n\t}\n", goOutType, spanGoType)
 					retVars = append(retVars, "out_val")
 				} else {
 					retVars = append(retVars, fmt.Sprintf("%sToSliceAndFree(res_out)", spanGoType))
@@ -1033,9 +1033,11 @@ func (g *Generator) generate() {
 		if f.ReturnType != "" && !f.ReturnsStruct {
 			goRetType := toGoType(f.ReturnType)
 			if f.ReturnType == "string" {
-				retVars = append(retVars, "discordStringToStringAndFree((*String)(unsafe.Pointer(res_c)))")
+				retVars = append(retVars, "discordStringToStringAndFree((*String)(res_c))")
 			} else if f.ReturnIsBool {
-				retVars = append(retVars, "res_c != 0")
+				retVars = append(retVars, "res_c")
+			} else if f.ReturnType == "unsafe.Pointer" {
+				retVars = append(retVars, "res_c")
 			} else {
 				retVars = append(retVars, fmt.Sprintf("%s(res_c)", goRetType))
 			}
