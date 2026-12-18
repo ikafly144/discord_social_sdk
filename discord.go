@@ -406,6 +406,36 @@ var (
 	_Discord_VoiceSettings_NoiseSuppression                                     func(uintptr) uintptr
 	_Discord_VoiceSettings_SetNoiseCancellation                                 func(uintptr, uintptr)
 	_Discord_VoiceSettings_NoiseCancellation                                    func(uintptr) uintptr
+	_Discord_DiscordClientGuildVoiceMember_Init                                 func(uintptr)
+	_Discord_DiscordClientGuildVoiceMember_Drop                                 func(uintptr)
+	_Discord_DiscordClientGuildVoiceMember_Clone                                func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_SetUserId                            func(uintptr, uint64)
+	_Discord_DiscordClientGuildVoiceMember_UserId                               func(uintptr) uint64
+	_Discord_DiscordClientGuildVoiceMember_SetDisplayName                       func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_DisplayName                          func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_SetUsername                          func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_Username                             func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_SetAvatarHash                        func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_AvatarHash                           func(uintptr, uintptr) uintptr
+	_Discord_DiscordClientGuildVoiceMember_SetMute                              func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_Mute                                 func(uintptr) uintptr
+	_Discord_DiscordClientGuildVoiceMember_SetDeaf                              func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_Deaf                                 func(uintptr) uintptr
+	_Discord_DiscordClientGuildVoiceMember_SetSelfMute                          func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_SelfMute                             func(uintptr) uintptr
+	_Discord_DiscordClientGuildVoiceMember_SetSelfDeaf                          func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_SelfDeaf                             func(uintptr) uintptr
+	_Discord_DiscordClientGuildVoiceMember_SetSpeaking                          func(uintptr, DiscordClientGuildVoiceSpeakingState)
+	_Discord_DiscordClientGuildVoiceMember_Speaking                             func(uintptr) DiscordClientGuildVoiceSpeakingState
+	_Discord_DiscordClientGuildVoiceSnapshot_Drop                               func(uintptr)
+	_Discord_DiscordClientGuildVoiceSnapshot_Clone                              func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceSnapshot_Members                            func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceSnapshot_SetChannel                         func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceSnapshot_Channel                            func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceSnapshot_SetSelected                        func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceSnapshot_Selected                           func(uintptr) uintptr
+	_Discord_DiscordClientGuildVoiceSnapshot_SetSpeakingAvailable               func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceSnapshot_SpeakingAvailable                  func(uintptr) uintptr
 	_Discord_UserMessageSummary_Drop                                            func(uintptr)
 	_Discord_UserMessageSummary_Clone                                           func(uintptr, uintptr)
 	_Discord_UserMessageSummary_LastMessageId                                   func(uintptr) uint64
@@ -433,13 +463,27 @@ var (
 	_Discord_Client_GetDefaultAudioDeviceId                                     func(uintptr)
 	_Discord_Client_GetDefaultCommunicationScopes                               func(uintptr)
 	_Discord_Client_GetDefaultPresenceScopes                                    func(uintptr)
+	_Discord_Client_GetDiscordClientGuildVoiceChannel                           func(uintptr, uint64, uintptr, uintptr, uintptr)
+	_Discord_Client_GetDiscordClientGuildVoiceChannels                          func(uintptr, uint64, uintptr, uintptr, uintptr)
 	_Discord_Client_GetVersionHash                                              func(uintptr)
 	_Discord_Client_GetVersionMajor                                             func() int32
 	_Discord_Client_GetVersionMinor                                             func() int32
 	_Discord_Client_GetVersionPatch                                             func() int32
+	_Discord_Client_JoinDiscordClientGuildVoiceChannel                          func(uintptr, uint64, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_LeaveDiscordClientGuildVoiceChannel                         func(uintptr, uint64, uintptr, uintptr, uintptr)
+	_Discord_Client_SetDiscordClientGuildVoiceChannelErrorCallback              func(uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SetDiscordClientGuildVoiceMemberAddedCallback               func(uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SetDiscordClientGuildVoiceMemberRemovedCallback             func(uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SetDiscordClientGuildVoiceMemberUpdatedCallback             func(uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SetDiscordClientGuildVoiceSpeakingStartedCallback           func(uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SetDiscordClientGuildVoiceSpeakingStoppedCallback           func(uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SetDiscordClientVoiceChannelSelectedCallback                func(uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SetDiscordClientVoiceConnectionStatusChangedCallback        func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_SetHttpRequestTimeout                                       func(uintptr, int32)
 	_Discord_Client_StatusToString                                              func(ClientStatus, uintptr)
+	_Discord_Client_SubscribeDiscordClientGuildVoiceChannel                     func(uintptr, uint64, uintptr, uintptr, uintptr)
 	_Discord_Client_ThreadToString                                              func(ClientThread, uintptr)
+	_Discord_Client_UnsubscribeDiscordClientGuildVoiceChannel                   func(uintptr, uint64)
 	_Discord_Client_EndCall                                                     func(uintptr, uint64, uintptr, uintptr, uintptr)
 	_Discord_Client_EndCalls                                                    func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_GetCall                                                     func(uintptr, uint64, uintptr) uintptr
@@ -947,6 +991,36 @@ func registerFunctions() {
 	purego.RegisterLibFunc(&_Discord_VoiceSettings_NoiseSuppression, libHandle, "Discord_VoiceSettings_NoiseSuppression")
 	purego.RegisterLibFunc(&_Discord_VoiceSettings_SetNoiseCancellation, libHandle, "Discord_VoiceSettings_SetNoiseCancellation")
 	purego.RegisterLibFunc(&_Discord_VoiceSettings_NoiseCancellation, libHandle, "Discord_VoiceSettings_NoiseCancellation")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_Init, libHandle, "Discord_DiscordClientGuildVoiceMember_Init")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_Drop, libHandle, "Discord_DiscordClientGuildVoiceMember_Drop")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_Clone, libHandle, "Discord_DiscordClientGuildVoiceMember_Clone")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_SetUserId, libHandle, "Discord_DiscordClientGuildVoiceMember_SetUserId")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_UserId, libHandle, "Discord_DiscordClientGuildVoiceMember_UserId")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_SetDisplayName, libHandle, "Discord_DiscordClientGuildVoiceMember_SetDisplayName")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_DisplayName, libHandle, "Discord_DiscordClientGuildVoiceMember_DisplayName")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_SetUsername, libHandle, "Discord_DiscordClientGuildVoiceMember_SetUsername")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_Username, libHandle, "Discord_DiscordClientGuildVoiceMember_Username")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_SetAvatarHash, libHandle, "Discord_DiscordClientGuildVoiceMember_SetAvatarHash")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_AvatarHash, libHandle, "Discord_DiscordClientGuildVoiceMember_AvatarHash")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_SetMute, libHandle, "Discord_DiscordClientGuildVoiceMember_SetMute")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_Mute, libHandle, "Discord_DiscordClientGuildVoiceMember_Mute")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_SetDeaf, libHandle, "Discord_DiscordClientGuildVoiceMember_SetDeaf")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_Deaf, libHandle, "Discord_DiscordClientGuildVoiceMember_Deaf")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_SetSelfMute, libHandle, "Discord_DiscordClientGuildVoiceMember_SetSelfMute")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_SelfMute, libHandle, "Discord_DiscordClientGuildVoiceMember_SelfMute")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_SetSelfDeaf, libHandle, "Discord_DiscordClientGuildVoiceMember_SetSelfDeaf")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_SelfDeaf, libHandle, "Discord_DiscordClientGuildVoiceMember_SelfDeaf")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_SetSpeaking, libHandle, "Discord_DiscordClientGuildVoiceMember_SetSpeaking")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceMember_Speaking, libHandle, "Discord_DiscordClientGuildVoiceMember_Speaking")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceSnapshot_Drop, libHandle, "Discord_DiscordClientGuildVoiceSnapshot_Drop")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceSnapshot_Clone, libHandle, "Discord_DiscordClientGuildVoiceSnapshot_Clone")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceSnapshot_Members, libHandle, "Discord_DiscordClientGuildVoiceSnapshot_Members")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceSnapshot_SetChannel, libHandle, "Discord_DiscordClientGuildVoiceSnapshot_SetChannel")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceSnapshot_Channel, libHandle, "Discord_DiscordClientGuildVoiceSnapshot_Channel")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceSnapshot_SetSelected, libHandle, "Discord_DiscordClientGuildVoiceSnapshot_SetSelected")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceSnapshot_Selected, libHandle, "Discord_DiscordClientGuildVoiceSnapshot_Selected")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceSnapshot_SetSpeakingAvailable, libHandle, "Discord_DiscordClientGuildVoiceSnapshot_SetSpeakingAvailable")
+	purego.RegisterLibFunc(&_Discord_DiscordClientGuildVoiceSnapshot_SpeakingAvailable, libHandle, "Discord_DiscordClientGuildVoiceSnapshot_SpeakingAvailable")
 	purego.RegisterLibFunc(&_Discord_UserMessageSummary_Drop, libHandle, "Discord_UserMessageSummary_Drop")
 	purego.RegisterLibFunc(&_Discord_UserMessageSummary_Clone, libHandle, "Discord_UserMessageSummary_Clone")
 	purego.RegisterLibFunc(&_Discord_UserMessageSummary_LastMessageId, libHandle, "Discord_UserMessageSummary_LastMessageId")
@@ -974,13 +1048,27 @@ func registerFunctions() {
 	purego.RegisterLibFunc(&_Discord_Client_GetDefaultAudioDeviceId, libHandle, "Discord_Client_GetDefaultAudioDeviceId")
 	purego.RegisterLibFunc(&_Discord_Client_GetDefaultCommunicationScopes, libHandle, "Discord_Client_GetDefaultCommunicationScopes")
 	purego.RegisterLibFunc(&_Discord_Client_GetDefaultPresenceScopes, libHandle, "Discord_Client_GetDefaultPresenceScopes")
+	purego.RegisterLibFunc(&_Discord_Client_GetDiscordClientGuildVoiceChannel, libHandle, "Discord_Client_GetDiscordClientGuildVoiceChannel")
+	purego.RegisterLibFunc(&_Discord_Client_GetDiscordClientGuildVoiceChannels, libHandle, "Discord_Client_GetDiscordClientGuildVoiceChannels")
 	purego.RegisterLibFunc(&_Discord_Client_GetVersionHash, libHandle, "Discord_Client_GetVersionHash")
 	purego.RegisterLibFunc(&_Discord_Client_GetVersionMajor, libHandle, "Discord_Client_GetVersionMajor")
 	purego.RegisterLibFunc(&_Discord_Client_GetVersionMinor, libHandle, "Discord_Client_GetVersionMinor")
 	purego.RegisterLibFunc(&_Discord_Client_GetVersionPatch, libHandle, "Discord_Client_GetVersionPatch")
+	purego.RegisterLibFunc(&_Discord_Client_JoinDiscordClientGuildVoiceChannel, libHandle, "Discord_Client_JoinDiscordClientGuildVoiceChannel")
+	purego.RegisterLibFunc(&_Discord_Client_LeaveDiscordClientGuildVoiceChannel, libHandle, "Discord_Client_LeaveDiscordClientGuildVoiceChannel")
+	purego.RegisterLibFunc(&_Discord_Client_SetDiscordClientGuildVoiceChannelErrorCallback, libHandle, "Discord_Client_SetDiscordClientGuildVoiceChannelErrorCallback")
+	purego.RegisterLibFunc(&_Discord_Client_SetDiscordClientGuildVoiceMemberAddedCallback, libHandle, "Discord_Client_SetDiscordClientGuildVoiceMemberAddedCallback")
+	purego.RegisterLibFunc(&_Discord_Client_SetDiscordClientGuildVoiceMemberRemovedCallback, libHandle, "Discord_Client_SetDiscordClientGuildVoiceMemberRemovedCallback")
+	purego.RegisterLibFunc(&_Discord_Client_SetDiscordClientGuildVoiceMemberUpdatedCallback, libHandle, "Discord_Client_SetDiscordClientGuildVoiceMemberUpdatedCallback")
+	purego.RegisterLibFunc(&_Discord_Client_SetDiscordClientGuildVoiceSpeakingStartedCallback, libHandle, "Discord_Client_SetDiscordClientGuildVoiceSpeakingStartedCallback")
+	purego.RegisterLibFunc(&_Discord_Client_SetDiscordClientGuildVoiceSpeakingStoppedCallback, libHandle, "Discord_Client_SetDiscordClientGuildVoiceSpeakingStoppedCallback")
+	purego.RegisterLibFunc(&_Discord_Client_SetDiscordClientVoiceChannelSelectedCallback, libHandle, "Discord_Client_SetDiscordClientVoiceChannelSelectedCallback")
+	purego.RegisterLibFunc(&_Discord_Client_SetDiscordClientVoiceConnectionStatusChangedCallback, libHandle, "Discord_Client_SetDiscordClientVoiceConnectionStatusChangedCallback")
 	purego.RegisterLibFunc(&_Discord_Client_SetHttpRequestTimeout, libHandle, "Discord_Client_SetHttpRequestTimeout")
 	purego.RegisterLibFunc(&_Discord_Client_StatusToString, libHandle, "Discord_Client_StatusToString")
+	purego.RegisterLibFunc(&_Discord_Client_SubscribeDiscordClientGuildVoiceChannel, libHandle, "Discord_Client_SubscribeDiscordClientGuildVoiceChannel")
 	purego.RegisterLibFunc(&_Discord_Client_ThreadToString, libHandle, "Discord_Client_ThreadToString")
+	purego.RegisterLibFunc(&_Discord_Client_UnsubscribeDiscordClientGuildVoiceChannel, libHandle, "Discord_Client_UnsubscribeDiscordClientGuildVoiceChannel")
 	purego.RegisterLibFunc(&_Discord_Client_EndCall, libHandle, "Discord_Client_EndCall")
 	purego.RegisterLibFunc(&_Discord_Client_EndCalls, libHandle, "Discord_Client_EndCalls")
 	purego.RegisterLibFunc(&_Discord_Client_GetCall, libHandle, "Discord_Client_GetCall")
@@ -1308,6 +1396,114 @@ func gateway_Discord_Client_DeviceChangeCallback(arg0 uintptr, arg1 uintptr, arg
 	return 0
 }
 
+func gateway_Discord_Client_DiscordClientGuildVoiceChannelErrorCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientDiscordClientGuildVoiceChannelErrorCallback)
+	cb(uint64(arg0), (*ClientResult)(unsafe.Pointer(arg1)))
+	return 0
+}
+
+func gateway_Discord_Client_DiscordClientGuildVoiceMemberAddedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientDiscordClientGuildVoiceMemberAddedCallback)
+	cb(uint64(arg0), uint64(arg1))
+	return 0
+}
+
+func gateway_Discord_Client_DiscordClientGuildVoiceMemberRemovedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientDiscordClientGuildVoiceMemberRemovedCallback)
+	cb(uint64(arg0), uint64(arg1))
+	return 0
+}
+
+func gateway_Discord_Client_DiscordClientGuildVoiceMemberUpdatedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientDiscordClientGuildVoiceMemberUpdatedCallback)
+	cb(uint64(arg0), uint64(arg1))
+	return 0
+}
+
+func gateway_Discord_Client_DiscordClientGuildVoiceResultCallback(arg0 uintptr, arg1 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg1]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientDiscordClientGuildVoiceResultCallback)
+	cb((*ClientResult)(unsafe.Pointer(arg0)))
+	return 0
+}
+
+func gateway_Discord_Client_DiscordClientGuildVoiceSpeakingStartedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientDiscordClientGuildVoiceSpeakingStartedCallback)
+	cb(uint64(arg0), uint64(arg1))
+	return 0
+}
+
+func gateway_Discord_Client_DiscordClientGuildVoiceSpeakingStoppedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientDiscordClientGuildVoiceSpeakingStoppedCallback)
+	cb(uint64(arg0), uint64(arg1))
+	return 0
+}
+
+func gateway_Discord_Client_DiscordClientVoiceChannelSelectedCallback(arg0 uintptr, arg1 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg1]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientDiscordClientVoiceChannelSelectedCallback)
+	cb(uint64(arg0))
+	return 0
+}
+
+func gateway_Discord_Client_DiscordClientVoiceConnectionStatusChangedCallback(arg0 uintptr, arg1 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg1]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientDiscordClientVoiceConnectionStatusChangedCallback)
+	cb(discordStringToString((*String)(unsafe.Pointer(arg0))))
+	return 0
+}
+
 func gateway_Discord_Client_EditUserMessageCallback(arg0 uintptr, arg1 uintptr) uintptr {
 	callbackMu.Lock()
 	cbRaw, ok := callbackRegistry[arg1]
@@ -1401,6 +1597,30 @@ func gateway_Discord_Client_GetDiscordClientConnectedUserCallback(arg0 uintptr, 
 	}
 	cb := cbRaw.(ClientGetDiscordClientConnectedUserCallback)
 	cb((*ClientResult)(unsafe.Pointer(arg0)), (*UserHandle)(unsafe.Pointer(arg1)))
+	return 0
+}
+
+func gateway_Discord_Client_GetDiscordClientGuildVoiceChannelCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientGetDiscordClientGuildVoiceChannelCallback)
+	cb((*ClientResult)(unsafe.Pointer(arg0)), (*DiscordClientGuildVoiceSnapshot)(unsafe.Pointer(arg1)))
+	return 0
+}
+
+func gateway_Discord_Client_GetDiscordClientGuildVoiceChannelsCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(ClientGetDiscordClientGuildVoiceChannelsCallback)
+	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]GuildChannel)(unsafe.Pointer(arg1)))
 	return 0
 }
 
@@ -2052,6 +2272,18 @@ func gateway_Discord_Call_Status_Discord_Call_Error_int32_t_voidPtr(arg0 uintptr
 	return 0
 }
 
+func gateway_Discord_ClientResultPtr_Discord_DiscordClientGuildVoiceSnapshotPtr_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(func(*ClientResult, *DiscordClientGuildVoiceSnapshot))
+	cb((*ClientResult)(unsafe.Pointer(arg0)), (*DiscordClientGuildVoiceSnapshot)(unsafe.Pointer(arg1)))
+	return 0
+}
+
 func gateway_Discord_ClientResultPtr_Discord_GuildChannelSpan_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
 	callbackMu.Lock()
 	cbRaw, ok := callbackRegistry[arg2]
@@ -2280,6 +2512,18 @@ func gateway_int16_tPtr_uint64_t_int32_t_uint64_t_voidPtr(arg0 uintptr, arg1 uin
 	return 0
 }
 
+func gateway_uint64_t_Discord_ClientResultPtr_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg2]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(func(uint64, *ClientResult))
+	cb(uint64(arg0), (*ClientResult)(unsafe.Pointer(arg1)))
+	return 0
+}
+
 func gateway_uint64_t_Discord_String_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
 	callbackMu.Lock()
 	cbRaw, ok := callbackRegistry[arg2]
@@ -2349,6 +2593,18 @@ func gateway_uint64_t_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
 	}
 	cb := cbRaw.(func(uint64))
 	cb(uint64(arg0))
+	return 0
+}
+
+func gateway_voidPtr(arg0 uintptr) uintptr {
+	callbackMu.Lock()
+	cbRaw, ok := callbackRegistry[arg0]
+	callbackMu.Unlock()
+	if !ok {
+		return 0
+	}
+	cb := cbRaw.(func())
+	cb()
 	return 0
 }
 
@@ -2536,6 +2792,14 @@ type DisclosureTypes int32
 
 const (
 	DisclosureTypesMessageDataVisibleOnDiscord DisclosureTypes = 3
+)
+
+type DiscordClientGuildVoiceSpeakingState int32
+
+const (
+	DiscordClientGuildVoiceSpeakingStateUnavailable DiscordClientGuildVoiceSpeakingState = 0
+	DiscordClientGuildVoiceSpeakingStateSilent      DiscordClientGuildVoiceSpeakingState = 1
+	DiscordClientGuildVoiceSpeakingStateSpeaking    DiscordClientGuildVoiceSpeakingState = 2
 )
 
 type ErrorType int32
@@ -2942,6 +3206,43 @@ func NewDeviceAuthorizationArgs() *DeviceAuthorizationArgs {
 	return s
 }
 
+type DiscordClientGuildVoiceMember struct {
+	opaque unsafe.Pointer
+}
+
+func NewDiscordClientGuildVoiceMember() *DiscordClientGuildVoiceMember {
+	s := &DiscordClientGuildVoiceMember{}
+	s.Init()
+	runtime.SetFinalizer(s, (*DiscordClientGuildVoiceMember).Drop)
+	return s
+}
+
+type DiscordClientGuildVoiceMemberSpan struct {
+	ptr  *DiscordClientGuildVoiceMember
+	size uintptr
+}
+
+func DiscordClientGuildVoiceMemberSpanToSlice(s DiscordClientGuildVoiceMemberSpan) []DiscordClientGuildVoiceMember {
+	if s.ptr == nil {
+		return nil
+	}
+	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func sliceToDiscordClientGuildVoiceMemberSpan(s []DiscordClientGuildVoiceMember) DiscordClientGuildVoiceMemberSpan {
+	if len(s) == 0 {
+		return DiscordClientGuildVoiceMemberSpan{}
+	}
+	return DiscordClientGuildVoiceMemberSpan{
+		ptr:  &s[0],
+		size: uintptr(len(s)),
+	}
+}
+
+type DiscordClientGuildVoiceSnapshot struct {
+	opaque unsafe.Pointer
+}
+
 type GuildChannel struct {
 	opaque unsafe.Pointer
 }
@@ -3242,6 +3543,24 @@ type ClientDeleteUserMessageCallback func(Result *ClientResult)
 
 type ClientDeviceChangeCallback func(InputDevices []AudioDevice, OutputDevices []AudioDevice)
 
+type ClientDiscordClientGuildVoiceChannelErrorCallback func(ChannelId uint64, Result *ClientResult)
+
+type ClientDiscordClientGuildVoiceMemberAddedCallback func(ChannelId uint64, UserId uint64)
+
+type ClientDiscordClientGuildVoiceMemberRemovedCallback func(ChannelId uint64, UserId uint64)
+
+type ClientDiscordClientGuildVoiceMemberUpdatedCallback func(ChannelId uint64, UserId uint64)
+
+type ClientDiscordClientGuildVoiceResultCallback func(Result *ClientResult)
+
+type ClientDiscordClientGuildVoiceSpeakingStartedCallback func(ChannelId uint64, UserId uint64)
+
+type ClientDiscordClientGuildVoiceSpeakingStoppedCallback func(ChannelId uint64, UserId uint64)
+
+type ClientDiscordClientVoiceChannelSelectedCallback func(ChannelId uint64)
+
+type ClientDiscordClientVoiceConnectionStatusChangedCallback func(State string)
+
 type ClientEditUserMessageCallback func(Result *ClientResult)
 
 type ClientEndCallCallback func()
@@ -3257,6 +3576,10 @@ type ClientGetCurrentInputDeviceCallback func(Device *AudioDevice)
 type ClientGetCurrentOutputDeviceCallback func(Device *AudioDevice)
 
 type ClientGetDiscordClientConnectedUserCallback func(Result *ClientResult, User *UserHandle)
+
+type ClientGetDiscordClientGuildVoiceChannelCallback func(Result *ClientResult, Snapshot *DiscordClientGuildVoiceSnapshot)
+
+type ClientGetDiscordClientGuildVoiceChannelsCallback func(Result *ClientResult, Channels []GuildChannel)
 
 type ClientGetGuildChannelsCallback func(Result *ClientResult, GuildChannels []GuildChannel)
 
@@ -5160,6 +5483,171 @@ func (self *VoiceSettings) NoiseCancellation() bool {
 	return res_c != 0
 }
 
+func (self *DiscordClientGuildVoiceMember) Init() {
+	_Discord_DiscordClientGuildVoiceMember_Init(uintptr(unsafe.Pointer(self)))
+}
+
+func (self *DiscordClientGuildVoiceMember) Drop() {
+	_Discord_DiscordClientGuildVoiceMember_Drop(uintptr(unsafe.Pointer(self)))
+}
+
+func (self *DiscordClientGuildVoiceMember) Clone(Arg0 *DiscordClientGuildVoiceMember) {
+	_Discord_DiscordClientGuildVoiceMember_Clone(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Arg0)))
+}
+
+func (self *DiscordClientGuildVoiceMember) SetUserId(Value uint64) {
+	_Discord_DiscordClientGuildVoiceMember_SetUserId(uintptr(unsafe.Pointer(self)), uint64(Value))
+}
+
+func (self *DiscordClientGuildVoiceMember) UserId() uint64 {
+	res_c := _Discord_DiscordClientGuildVoiceMember_UserId(uintptr(unsafe.Pointer(self)))
+	return uint64(res_c)
+}
+
+func (self *DiscordClientGuildVoiceMember) SetDisplayName(Value string) {
+	c_Value := stringToDiscordString(Value)
+	_Discord_DiscordClientGuildVoiceMember_SetDisplayName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+}
+
+func (self *DiscordClientGuildVoiceMember) DisplayName() string {
+	var res_out string
+	_Discord_DiscordClientGuildVoiceMember_DisplayName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
+	return res_out
+}
+
+func (self *DiscordClientGuildVoiceMember) SetUsername(Value string) {
+	c_Value := stringToDiscordString(Value)
+	_Discord_DiscordClientGuildVoiceMember_SetUsername(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+}
+
+func (self *DiscordClientGuildVoiceMember) Username() string {
+	var res_out string
+	_Discord_DiscordClientGuildVoiceMember_Username(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
+	return res_out
+}
+
+func (self *DiscordClientGuildVoiceMember) SetAvatarHash(Value string) {
+	c_Value := stringToDiscordString(Value)
+	_Discord_DiscordClientGuildVoiceMember_SetAvatarHash(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+}
+
+func (self *DiscordClientGuildVoiceMember) AvatarHash() (string, bool) {
+	var res_out string
+	res_c := _Discord_DiscordClientGuildVoiceMember_AvatarHash(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
+	return res_out, res_c != 0
+}
+
+func (self *DiscordClientGuildVoiceMember) SetMute(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_DiscordClientGuildVoiceMember_SetMute(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *DiscordClientGuildVoiceMember) Mute() bool {
+	res_c := _Discord_DiscordClientGuildVoiceMember_Mute(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
+func (self *DiscordClientGuildVoiceMember) SetDeaf(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_DiscordClientGuildVoiceMember_SetDeaf(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *DiscordClientGuildVoiceMember) Deaf() bool {
+	res_c := _Discord_DiscordClientGuildVoiceMember_Deaf(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
+func (self *DiscordClientGuildVoiceMember) SetSelfMute(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_DiscordClientGuildVoiceMember_SetSelfMute(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *DiscordClientGuildVoiceMember) SelfMute() bool {
+	res_c := _Discord_DiscordClientGuildVoiceMember_SelfMute(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
+func (self *DiscordClientGuildVoiceMember) SetSelfDeaf(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_DiscordClientGuildVoiceMember_SetSelfDeaf(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *DiscordClientGuildVoiceMember) SelfDeaf() bool {
+	res_c := _Discord_DiscordClientGuildVoiceMember_SelfDeaf(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
+func (self *DiscordClientGuildVoiceMember) SetSpeaking(Value DiscordClientGuildVoiceSpeakingState) {
+	_Discord_DiscordClientGuildVoiceMember_SetSpeaking(uintptr(unsafe.Pointer(self)), DiscordClientGuildVoiceSpeakingState(Value))
+}
+
+func (self *DiscordClientGuildVoiceMember) Speaking() DiscordClientGuildVoiceSpeakingState {
+	res_c := _Discord_DiscordClientGuildVoiceMember_Speaking(uintptr(unsafe.Pointer(self)))
+	return DiscordClientGuildVoiceSpeakingState(res_c)
+}
+
+func (self *DiscordClientGuildVoiceSnapshot) Drop() {
+	_Discord_DiscordClientGuildVoiceSnapshot_Drop(uintptr(unsafe.Pointer(self)))
+}
+
+func (self *DiscordClientGuildVoiceSnapshot) Clone(Arg0 *DiscordClientGuildVoiceSnapshot) {
+	_Discord_DiscordClientGuildVoiceSnapshot_Clone(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Arg0)))
+}
+
+func (self *DiscordClientGuildVoiceSnapshot) Members() []DiscordClientGuildVoiceMember {
+	var res_out []DiscordClientGuildVoiceMember
+	_Discord_DiscordClientGuildVoiceSnapshot_Members(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
+	return res_out
+}
+
+func (self *DiscordClientGuildVoiceSnapshot) SetChannel(Value *GuildChannel) {
+	_Discord_DiscordClientGuildVoiceSnapshot_SetChannel(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Value)))
+}
+
+func (self *DiscordClientGuildVoiceSnapshot) Channel() GuildChannel {
+	var res_out GuildChannel
+	_Discord_DiscordClientGuildVoiceSnapshot_Channel(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
+	return res_out
+}
+
+func (self *DiscordClientGuildVoiceSnapshot) SetSelected(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_DiscordClientGuildVoiceSnapshot_SetSelected(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *DiscordClientGuildVoiceSnapshot) Selected() bool {
+	res_c := _Discord_DiscordClientGuildVoiceSnapshot_Selected(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
+func (self *DiscordClientGuildVoiceSnapshot) SetSpeakingAvailable(Value bool) {
+	var b_Value uintptr
+	if Value {
+		b_Value = 1
+	}
+	_Discord_DiscordClientGuildVoiceSnapshot_SetSpeakingAvailable(uintptr(unsafe.Pointer(self)), b_Value)
+}
+
+func (self *DiscordClientGuildVoiceSnapshot) SpeakingAvailable() bool {
+	res_c := _Discord_DiscordClientGuildVoiceSnapshot_SpeakingAvailable(uintptr(unsafe.Pointer(self)))
+	return res_c != 0
+}
+
 func (self *UserMessageSummary) Drop() {
 	_Discord_UserMessageSummary_Drop(uintptr(unsafe.Pointer(self)))
 }
@@ -5297,6 +5785,18 @@ func ClientGetDefaultPresenceScopes() string {
 	return res_out
 }
 
+func (self *Client) GetDiscordClientGuildVoiceChannel(ChannelId uint64, Callback ClientGetDiscordClientGuildVoiceChannelCallback) {
+	cb_Callback := purego.NewCallback(gateway_Discord_Client_GetDiscordClientGuildVoiceChannelCallback)
+	ptr_callback__userData := registerCallback(Callback)
+	_Discord_Client_GetDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), cb_Callback, 0, uintptr(ptr_callback__userData))
+}
+
+func (self *Client) GetDiscordClientGuildVoiceChannels(GuildId uint64, Callback ClientGetDiscordClientGuildVoiceChannelsCallback) {
+	cb_Callback := purego.NewCallback(gateway_Discord_Client_GetDiscordClientGuildVoiceChannelsCallback)
+	ptr_callback__userData := registerCallback(Callback)
+	_Discord_Client_GetDiscordClientGuildVoiceChannels(uintptr(unsafe.Pointer(self)), uint64(GuildId), cb_Callback, 0, uintptr(ptr_callback__userData))
+}
+
 func ClientGetVersionHash() string {
 	var res_out string
 	_Discord_Client_GetVersionHash(uintptr(unsafe.Pointer(&res_out)))
@@ -5318,6 +5818,70 @@ func ClientGetVersionPatch() int32 {
 	return int32(res_c)
 }
 
+func (self *Client) JoinDiscordClientGuildVoiceChannel(ChannelId uint64, Force bool, Callback ClientDiscordClientGuildVoiceResultCallback) {
+	var b_Force uintptr
+	if Force {
+		b_Force = 1
+	}
+	cb_Callback := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceResultCallback)
+	ptr_callback__userData := registerCallback(Callback)
+	_Discord_Client_JoinDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), b_Force, cb_Callback, 0, uintptr(ptr_callback__userData))
+}
+
+func (self *Client) LeaveDiscordClientGuildVoiceChannel(ChannelId uint64, Callback ClientDiscordClientGuildVoiceResultCallback) {
+	cb_Callback := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceResultCallback)
+	ptr_callback__userData := registerCallback(Callback)
+	_Discord_Client_LeaveDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), cb_Callback, 0, uintptr(ptr_callback__userData))
+}
+
+func (self *Client) SetDiscordClientGuildVoiceChannelErrorCallback(Cb ClientDiscordClientGuildVoiceChannelErrorCallback) {
+	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceChannelErrorCallback)
+	ptr_cb__userData := registerCallback(Cb)
+	_Discord_Client_SetDiscordClientGuildVoiceChannelErrorCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+}
+
+func (self *Client) SetDiscordClientGuildVoiceMemberAddedCallback(Cb ClientDiscordClientGuildVoiceMemberAddedCallback) {
+	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceMemberAddedCallback)
+	ptr_cb__userData := registerCallback(Cb)
+	_Discord_Client_SetDiscordClientGuildVoiceMemberAddedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+}
+
+func (self *Client) SetDiscordClientGuildVoiceMemberRemovedCallback(Cb ClientDiscordClientGuildVoiceMemberRemovedCallback) {
+	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceMemberRemovedCallback)
+	ptr_cb__userData := registerCallback(Cb)
+	_Discord_Client_SetDiscordClientGuildVoiceMemberRemovedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+}
+
+func (self *Client) SetDiscordClientGuildVoiceMemberUpdatedCallback(Cb ClientDiscordClientGuildVoiceMemberUpdatedCallback) {
+	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceMemberUpdatedCallback)
+	ptr_cb__userData := registerCallback(Cb)
+	_Discord_Client_SetDiscordClientGuildVoiceMemberUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+}
+
+func (self *Client) SetDiscordClientGuildVoiceSpeakingStartedCallback(Cb ClientDiscordClientGuildVoiceSpeakingStartedCallback) {
+	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceSpeakingStartedCallback)
+	ptr_cb__userData := registerCallback(Cb)
+	_Discord_Client_SetDiscordClientGuildVoiceSpeakingStartedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+}
+
+func (self *Client) SetDiscordClientGuildVoiceSpeakingStoppedCallback(Cb ClientDiscordClientGuildVoiceSpeakingStoppedCallback) {
+	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceSpeakingStoppedCallback)
+	ptr_cb__userData := registerCallback(Cb)
+	_Discord_Client_SetDiscordClientGuildVoiceSpeakingStoppedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+}
+
+func (self *Client) SetDiscordClientVoiceChannelSelectedCallback(Cb ClientDiscordClientVoiceChannelSelectedCallback) {
+	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientVoiceChannelSelectedCallback)
+	ptr_cb__userData := registerCallback(Cb)
+	_Discord_Client_SetDiscordClientVoiceChannelSelectedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+}
+
+func (self *Client) SetDiscordClientVoiceConnectionStatusChangedCallback(Cb ClientDiscordClientVoiceConnectionStatusChangedCallback) {
+	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientVoiceConnectionStatusChangedCallback)
+	ptr_cb__userData := registerCallback(Cb)
+	_Discord_Client_SetDiscordClientVoiceConnectionStatusChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+}
+
 func (self *Client) SetHttpRequestTimeout(HttpTimeoutInMilliseconds int32) {
 	_Discord_Client_SetHttpRequestTimeout(uintptr(unsafe.Pointer(self)), int32(HttpTimeoutInMilliseconds))
 }
@@ -5328,10 +5892,20 @@ func ClientStatusToString(Type ClientStatus) string {
 	return res_out
 }
 
+func (self *Client) SubscribeDiscordClientGuildVoiceChannel(ChannelId uint64, Callback ClientDiscordClientGuildVoiceResultCallback) {
+	cb_Callback := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceResultCallback)
+	ptr_callback__userData := registerCallback(Callback)
+	_Discord_Client_SubscribeDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), cb_Callback, 0, uintptr(ptr_callback__userData))
+}
+
 func ClientThreadToString(Type ClientThread) string {
 	var res_out string
 	_Discord_Client_ThreadToString(ClientThread(Type), uintptr(unsafe.Pointer(&res_out)))
 	return res_out
+}
+
+func (self *Client) UnsubscribeDiscordClientGuildVoiceChannel(ChannelId uint64) {
+	_Discord_Client_UnsubscribeDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId))
 }
 
 func (self *Client) EndCall(ChannelId uint64, Callback ClientEndCallCallback) {
