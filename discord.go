@@ -14,7 +14,9 @@ var (
 	libHandle           uintptr
 	callbackRegistry    = make(map[uintptr]interface{})
 	callbackRegistryIdx uintptr
-	callbackMu          sync.Mutex
+	callbackMu          sync.RWMutex
+	cbOnce_freeUserData sync.Once
+	cbPtr_freeUserData  uintptr
 )
 
 func init() {
@@ -53,7 +55,7 @@ func loadLibrary() (uintptr, error) {
 var (
 	_Discord_Alloc                                                              func(uintptr) uintptr
 	_Discord_Free                                                               func(uintptr)
-	_Discord_FreeProperties                                                     func(uintptr)
+	_Discord_FreeProperties                                                     func(Properties)
 	_Discord_SetFreeThreaded                                                    func()
 	_Discord_ResetCallbacks                                                     func()
 	_Discord_RunCallbacks                                                       func()
@@ -72,9 +74,9 @@ var (
 	_Discord_ActivityInvite_ApplicationId                                       func(uintptr) uint64
 	_Discord_ActivityInvite_SetParentApplicationId                              func(uintptr, uint64)
 	_Discord_ActivityInvite_ParentApplicationId                                 func(uintptr) uint64
-	_Discord_ActivityInvite_SetPartyId                                          func(uintptr, uintptr)
+	_Discord_ActivityInvite_SetPartyId                                          func(uintptr, String)
 	_Discord_ActivityInvite_PartyId                                             func(uintptr, uintptr)
-	_Discord_ActivityInvite_SetSessionId                                        func(uintptr, uintptr)
+	_Discord_ActivityInvite_SetSessionId                                        func(uintptr, String)
 	_Discord_ActivityInvite_SessionId                                           func(uintptr, uintptr)
 	_Discord_ActivityInvite_SetIsValid                                          func(uintptr, uintptr)
 	_Discord_ActivityInvite_IsValid                                             func(uintptr) uintptr
@@ -105,7 +107,7 @@ var (
 	_Discord_ActivityParty_Init                                                 func(uintptr)
 	_Discord_ActivityParty_Drop                                                 func(uintptr)
 	_Discord_ActivityParty_Clone                                                func(uintptr, uintptr)
-	_Discord_ActivityParty_SetId                                                func(uintptr, uintptr)
+	_Discord_ActivityParty_SetId                                                func(uintptr, String)
 	_Discord_ActivityParty_Id                                                   func(uintptr, uintptr)
 	_Discord_ActivityParty_SetCurrentSize                                       func(uintptr, int32)
 	_Discord_ActivityParty_CurrentSize                                          func(uintptr) int32
@@ -116,14 +118,14 @@ var (
 	_Discord_ActivitySecrets_Init                                               func(uintptr)
 	_Discord_ActivitySecrets_Drop                                               func(uintptr)
 	_Discord_ActivitySecrets_Clone                                              func(uintptr, uintptr)
-	_Discord_ActivitySecrets_SetJoin                                            func(uintptr, uintptr)
+	_Discord_ActivitySecrets_SetJoin                                            func(uintptr, String)
 	_Discord_ActivitySecrets_Join                                               func(uintptr, uintptr)
 	_Discord_ActivityButton_Init                                                func(uintptr)
 	_Discord_ActivityButton_Drop                                                func(uintptr)
 	_Discord_ActivityButton_Clone                                               func(uintptr, uintptr)
-	_Discord_ActivityButton_SetLabel                                            func(uintptr, uintptr)
+	_Discord_ActivityButton_SetLabel                                            func(uintptr, String)
 	_Discord_ActivityButton_Label                                               func(uintptr, uintptr)
-	_Discord_ActivityButton_SetUrl                                              func(uintptr, uintptr)
+	_Discord_ActivityButton_SetUrl                                              func(uintptr, String)
 	_Discord_ActivityButton_Url                                                 func(uintptr, uintptr)
 	_Discord_Activity_Init                                                      func(uintptr)
 	_Discord_Activity_Drop                                                      func(uintptr)
@@ -131,7 +133,7 @@ var (
 	_Discord_Activity_AddButton                                                 func(uintptr, uintptr)
 	_Discord_Activity_Equals                                                    func(uintptr, uintptr) uintptr
 	_Discord_Activity_GetButtons                                                func(uintptr, uintptr)
-	_Discord_Activity_SetName                                                   func(uintptr, uintptr)
+	_Discord_Activity_SetName                                                   func(uintptr, String)
 	_Discord_Activity_Name                                                      func(uintptr, uintptr)
 	_Discord_Activity_SetType                                                   func(uintptr, ActivityTypes)
 	_Discord_Activity_Type                                                      func(uintptr) ActivityTypes
@@ -164,13 +166,13 @@ var (
 	_Discord_ClientResult_ToString                                              func(uintptr, uintptr)
 	_Discord_ClientResult_SetType                                               func(uintptr, ErrorType)
 	_Discord_ClientResult_Type                                                  func(uintptr) ErrorType
-	_Discord_ClientResult_SetError                                              func(uintptr, uintptr)
+	_Discord_ClientResult_SetError                                              func(uintptr, String)
 	_Discord_ClientResult_Error                                                 func(uintptr, uintptr)
 	_Discord_ClientResult_SetErrorCode                                          func(uintptr, int32)
 	_Discord_ClientResult_ErrorCode                                             func(uintptr) int32
 	_Discord_ClientResult_SetStatus                                             func(uintptr, HttpStatusCode)
 	_Discord_ClientResult_Status                                                func(uintptr) HttpStatusCode
-	_Discord_ClientResult_SetResponseBody                                       func(uintptr, uintptr)
+	_Discord_ClientResult_SetResponseBody                                       func(uintptr, String)
 	_Discord_ClientResult_ResponseBody                                          func(uintptr, uintptr)
 	_Discord_ClientResult_SetSuccessful                                         func(uintptr, uintptr)
 	_Discord_ClientResult_Successful                                            func(uintptr) uintptr
@@ -183,20 +185,20 @@ var (
 	_Discord_AuthorizationCodeChallenge_Clone                                   func(uintptr, uintptr)
 	_Discord_AuthorizationCodeChallenge_SetMethod                               func(uintptr, AuthenticationCodeChallengeMethod)
 	_Discord_AuthorizationCodeChallenge_Method                                  func(uintptr) AuthenticationCodeChallengeMethod
-	_Discord_AuthorizationCodeChallenge_SetChallenge                            func(uintptr, uintptr)
+	_Discord_AuthorizationCodeChallenge_SetChallenge                            func(uintptr, String)
 	_Discord_AuthorizationCodeChallenge_Challenge                               func(uintptr, uintptr)
 	_Discord_AuthorizationCodeVerifier_Drop                                     func(uintptr)
 	_Discord_AuthorizationCodeVerifier_Clone                                    func(uintptr, uintptr)
 	_Discord_AuthorizationCodeVerifier_SetChallenge                             func(uintptr, uintptr)
 	_Discord_AuthorizationCodeVerifier_Challenge                                func(uintptr, uintptr)
-	_Discord_AuthorizationCodeVerifier_SetVerifier                              func(uintptr, uintptr)
+	_Discord_AuthorizationCodeVerifier_SetVerifier                              func(uintptr, String)
 	_Discord_AuthorizationCodeVerifier_Verifier                                 func(uintptr, uintptr)
 	_Discord_AuthorizationArgs_Init                                             func(uintptr)
 	_Discord_AuthorizationArgs_Drop                                             func(uintptr)
 	_Discord_AuthorizationArgs_Clone                                            func(uintptr, uintptr)
 	_Discord_AuthorizationArgs_SetClientId                                      func(uintptr, uint64)
 	_Discord_AuthorizationArgs_ClientId                                         func(uintptr) uint64
-	_Discord_AuthorizationArgs_SetScopes                                        func(uintptr, uintptr)
+	_Discord_AuthorizationArgs_SetScopes                                        func(uintptr, String)
 	_Discord_AuthorizationArgs_Scopes                                           func(uintptr, uintptr)
 	_Discord_AuthorizationArgs_SetState                                         func(uintptr, uintptr)
 	_Discord_AuthorizationArgs_State                                            func(uintptr, uintptr) uintptr
@@ -213,7 +215,7 @@ var (
 	_Discord_DeviceAuthorizationArgs_Clone                                      func(uintptr, uintptr)
 	_Discord_DeviceAuthorizationArgs_SetClientId                                func(uintptr, uint64)
 	_Discord_DeviceAuthorizationArgs_ClientId                                   func(uintptr) uint64
-	_Discord_DeviceAuthorizationArgs_SetScopes                                  func(uintptr, uintptr)
+	_Discord_DeviceAuthorizationArgs_SetScopes                                  func(uintptr, String)
 	_Discord_DeviceAuthorizationArgs_Scopes                                     func(uintptr, uintptr)
 	_Discord_VoiceStateHandle_Drop                                              func(uintptr)
 	_Discord_VoiceStateHandle_Clone                                             func(uintptr, uintptr)
@@ -263,13 +265,13 @@ var (
 	_Discord_GuildMinimal_Clone                                                 func(uintptr, uintptr)
 	_Discord_GuildMinimal_SetId                                                 func(uintptr, uint64)
 	_Discord_GuildMinimal_Id                                                    func(uintptr) uint64
-	_Discord_GuildMinimal_SetName                                               func(uintptr, uintptr)
+	_Discord_GuildMinimal_SetName                                               func(uintptr, String)
 	_Discord_GuildMinimal_Name                                                  func(uintptr, uintptr)
 	_Discord_GuildChannel_Drop                                                  func(uintptr)
 	_Discord_GuildChannel_Clone                                                 func(uintptr, uintptr)
 	_Discord_GuildChannel_SetId                                                 func(uintptr, uint64)
 	_Discord_GuildChannel_Id                                                    func(uintptr) uint64
-	_Discord_GuildChannel_SetName                                               func(uintptr, uintptr)
+	_Discord_GuildChannel_SetName                                               func(uintptr, String)
 	_Discord_GuildChannel_Name                                                  func(uintptr, uintptr)
 	_Discord_GuildChannel_SetType                                               func(uintptr, ChannelType)
 	_Discord_GuildChannel_Type                                                  func(uintptr) ChannelType
@@ -294,7 +296,7 @@ var (
 	_Discord_LinkedChannel_Clone                                                func(uintptr, uintptr)
 	_Discord_LinkedChannel_SetId                                                func(uintptr, uint64)
 	_Discord_LinkedChannel_Id                                                   func(uintptr) uint64
-	_Discord_LinkedChannel_SetName                                              func(uintptr, uintptr)
+	_Discord_LinkedChannel_SetName                                              func(uintptr, String)
 	_Discord_LinkedChannel_Name                                                 func(uintptr, uintptr)
 	_Discord_LinkedChannel_SetGuildId                                           func(uintptr, uint64)
 	_Discord_LinkedChannel_GuildId                                              func(uintptr) uint64
@@ -378,9 +380,9 @@ var (
 	_Discord_AudioDevice_Drop                                                   func(uintptr)
 	_Discord_AudioDevice_Clone                                                  func(uintptr, uintptr)
 	_Discord_AudioDevice_Equals                                                 func(uintptr, uintptr) uintptr
-	_Discord_AudioDevice_SetId                                                  func(uintptr, uintptr)
+	_Discord_AudioDevice_SetId                                                  func(uintptr, String)
 	_Discord_AudioDevice_Id                                                     func(uintptr, uintptr)
-	_Discord_AudioDevice_SetName                                                func(uintptr, uintptr)
+	_Discord_AudioDevice_SetName                                                func(uintptr, String)
 	_Discord_AudioDevice_Name                                                   func(uintptr, uintptr)
 	_Discord_AudioDevice_SetIsDefault                                           func(uintptr, uintptr)
 	_Discord_AudioDevice_IsDefault                                              func(uintptr) uintptr
@@ -392,7 +394,7 @@ var (
 	_Discord_VoiceSettings_SelfDeaf                                             func(uintptr) uintptr
 	_Discord_VoiceSettings_SetInputMode                                         func(uintptr, VoiceInputModeType)
 	_Discord_VoiceSettings_InputMode                                            func(uintptr) VoiceInputModeType
-	_Discord_VoiceSettings_SetPttKey                                            func(uintptr, uintptr)
+	_Discord_VoiceSettings_SetPttKey                                            func(uintptr, String)
 	_Discord_VoiceSettings_PttKey                                               func(uintptr, uintptr)
 	_Discord_VoiceSettings_SetInputVolume                                       func(uintptr, float32)
 	_Discord_VoiceSettings_InputVolume                                          func(uintptr) float32
@@ -411,9 +413,9 @@ var (
 	_Discord_DiscordClientGuildVoiceMember_Clone                                func(uintptr, uintptr)
 	_Discord_DiscordClientGuildVoiceMember_SetUserId                            func(uintptr, uint64)
 	_Discord_DiscordClientGuildVoiceMember_UserId                               func(uintptr) uint64
-	_Discord_DiscordClientGuildVoiceMember_SetDisplayName                       func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_SetDisplayName                       func(uintptr, String)
 	_Discord_DiscordClientGuildVoiceMember_DisplayName                          func(uintptr, uintptr)
-	_Discord_DiscordClientGuildVoiceMember_SetUsername                          func(uintptr, uintptr)
+	_Discord_DiscordClientGuildVoiceMember_SetUsername                          func(uintptr, String)
 	_Discord_DiscordClientGuildVoiceMember_Username                             func(uintptr, uintptr)
 	_Discord_DiscordClientGuildVoiceMember_SetAvatarHash                        func(uintptr, uintptr)
 	_Discord_DiscordClientGuildVoiceMember_AvatarHash                           func(uintptr, uintptr) uintptr
@@ -443,9 +445,9 @@ var (
 	_Discord_ClientCreateOptions_Init                                           func(uintptr)
 	_Discord_ClientCreateOptions_Drop                                           func(uintptr)
 	_Discord_ClientCreateOptions_Clone                                          func(uintptr, uintptr)
-	_Discord_ClientCreateOptions_SetWebBase                                     func(uintptr, uintptr)
+	_Discord_ClientCreateOptions_SetWebBase                                     func(uintptr, String)
 	_Discord_ClientCreateOptions_WebBase                                        func(uintptr, uintptr)
-	_Discord_ClientCreateOptions_SetApiBase                                     func(uintptr, uintptr)
+	_Discord_ClientCreateOptions_SetApiBase                                     func(uintptr, String)
 	_Discord_ClientCreateOptions_ApiBase                                        func(uintptr, uintptr)
 	_Discord_ClientCreateOptions_SetExperimentalAudioSystem                     func(uintptr, AudioSystem)
 	_Discord_ClientCreateOptions_ExperimentalAudioSystem                        func(uintptr) AudioSystem
@@ -454,7 +456,7 @@ var (
 	_Discord_ClientCreateOptions_SetCpuAffinityMask                             func(uintptr, uintptr)
 	_Discord_ClientCreateOptions_CpuAffinityMask                                func(uintptr, uintptr) uintptr
 	_Discord_Client_Init                                                        func(uintptr)
-	_Discord_Client_InitWithBases                                               func(uintptr, uintptr, uintptr)
+	_Discord_Client_InitWithBases                                               func(uintptr, String, String)
 	_Discord_Client_InitWithOptions                                             func(uintptr, uintptr)
 	_Discord_Client_Drop                                                        func(uintptr)
 	_Discord_Client_ErrorToString                                               func(ClientError, uintptr)
@@ -502,14 +504,14 @@ var (
 	_Discord_Client_SetDeviceChangeCallback                                     func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_SetEchoCancellation                                         func(uintptr, uintptr)
 	_Discord_Client_SetEngineManagedAudioSession                                func(uintptr, uintptr)
-	_Discord_Client_SetInputDevice                                              func(uintptr, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SetInputDevice                                              func(uintptr, String, uintptr, uintptr, uintptr)
 	_Discord_Client_SetInputVolume                                              func(uintptr, float32)
 	_Discord_Client_SetNoAudioInputCallback                                     func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_SetNoAudioInputThreshold                                    func(uintptr, float32)
 	_Discord_Client_SetNoiseCancellation                                        func(uintptr, uintptr)
 	_Discord_Client_SetNoiseSuppression                                         func(uintptr, uintptr)
 	_Discord_Client_SetOpusHardwareCoding                                       func(uintptr, uintptr, uintptr)
-	_Discord_Client_SetOutputDevice                                             func(uintptr, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SetOutputDevice                                             func(uintptr, String, uintptr, uintptr, uintptr)
 	_Discord_Client_SetOutputVolume                                             func(uintptr, float32)
 	_Discord_Client_SetSelfDeafAll                                              func(uintptr, uintptr)
 	_Discord_Client_SetSelfMuteAll                                              func(uintptr, uintptr)
@@ -525,39 +527,39 @@ var (
 	_Discord_Client_Authorize                                                   func(uintptr, uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_CloseAuthorizeDeviceScreen                                  func(uintptr)
 	_Discord_Client_CreateAuthorizationCodeVerifier                             func(uintptr, uintptr)
-	_Discord_Client_ExchangeChildToken                                          func(uintptr, uintptr, uint64, uintptr, uintptr, uintptr)
-	_Discord_Client_FetchCurrentUser                                            func(uintptr, AuthorizationTokenType, uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_GetProvisionalToken                                         func(uintptr, uint64, AuthenticationExternalAuthType, uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_GetToken                                                    func(uintptr, uint64, uintptr, uintptr, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_ExchangeChildToken                                          func(uintptr, String, uint64, uintptr, uintptr, uintptr)
+	_Discord_Client_FetchCurrentUser                                            func(uintptr, AuthorizationTokenType, String, uintptr, uintptr, uintptr)
+	_Discord_Client_GetProvisionalToken                                         func(uintptr, uint64, AuthenticationExternalAuthType, String, uintptr, uintptr, uintptr)
+	_Discord_Client_GetToken                                                    func(uintptr, uint64, String, String, String, uintptr, uintptr, uintptr)
 	_Discord_Client_GetTokenFromDevice                                          func(uintptr, uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_GetTokenFromDeviceProvisionalMerge                          func(uintptr, uintptr, AuthenticationExternalAuthType, uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_GetTokenFromProvisionalMerge                                func(uintptr, uint64, uintptr, uintptr, uintptr, AuthenticationExternalAuthType, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_GetTokenFromDeviceProvisionalMerge                          func(uintptr, uintptr, AuthenticationExternalAuthType, String, uintptr, uintptr, uintptr)
+	_Discord_Client_GetTokenFromProvisionalMerge                                func(uintptr, uint64, String, String, String, AuthenticationExternalAuthType, String, uintptr, uintptr, uintptr)
 	_Discord_Client_IsAuthenticated                                             func(uintptr) uintptr
-	_Discord_Client_OpenAuthorizeDeviceScreen                                   func(uintptr, uint64, uintptr)
+	_Discord_Client_OpenAuthorizeDeviceScreen                                   func(uintptr, uint64, String)
 	_Discord_Client_ProvisionalUserMergeCompleted                               func(uintptr, uintptr)
-	_Discord_Client_RefreshToken                                                func(uintptr, uint64, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_RefreshToken                                                func(uintptr, uint64, String, uintptr, uintptr, uintptr)
 	_Discord_Client_RegisterAuthorizeRequestCallback                            func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_RemoveAuthorizeRequestCallback                              func(uintptr)
-	_Discord_Client_RevokeToken                                                 func(uintptr, uint64, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_RevokeToken                                                 func(uintptr, uint64, String, uintptr, uintptr, uintptr)
 	_Discord_Client_SetAuthorizeDeviceScreenClosedCallback                      func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_SetGameWindowPid                                            func(uintptr, int32)
 	_Discord_Client_SetTokenExpirationCallback                                  func(uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_UnmergeIntoProvisionalAccount                               func(uintptr, uint64, AuthenticationExternalAuthType, uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_UpdateProvisionalAccountDisplayName                         func(uintptr, uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_UpdateToken                                                 func(uintptr, AuthorizationTokenType, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_UnmergeIntoProvisionalAccount                               func(uintptr, uint64, AuthenticationExternalAuthType, String, uintptr, uintptr, uintptr)
+	_Discord_Client_UpdateProvisionalAccountDisplayName                         func(uintptr, String, uintptr, uintptr, uintptr)
+	_Discord_Client_UpdateToken                                                 func(uintptr, AuthorizationTokenType, String, uintptr, uintptr, uintptr)
 	_Discord_Client_CanOpenMessageInDiscord                                     func(uintptr, uint64) uintptr
 	_Discord_Client_DeleteUserMessage                                           func(uintptr, uint64, uint64, uintptr, uintptr, uintptr)
-	_Discord_Client_EditUserMessage                                             func(uintptr, uint64, uint64, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_EditUserMessage                                             func(uintptr, uint64, uint64, String, uintptr, uintptr, uintptr)
 	_Discord_Client_GetChannelHandle                                            func(uintptr, uint64, uintptr) uintptr
 	_Discord_Client_GetLobbyMessagesWithLimit                                   func(uintptr, uint64, int32, uintptr, uintptr, uintptr)
 	_Discord_Client_GetMessageHandle                                            func(uintptr, uint64, uintptr) uintptr
 	_Discord_Client_GetUserMessageSummaries                                     func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_GetUserMessagesWithLimit                                    func(uintptr, uint64, int32, uintptr, uintptr, uintptr)
 	_Discord_Client_OpenMessageInDiscord                                        func(uintptr, uint64, uintptr, uintptr, uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_SendLobbyMessage                                            func(uintptr, uint64, uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_SendLobbyMessageWithMetadata                                func(uintptr, uint64, uintptr, uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_SendUserMessage                                             func(uintptr, uint64, uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_SendUserMessageWithMetadata                                 func(uintptr, uint64, uintptr, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SendLobbyMessage                                            func(uintptr, uint64, String, uintptr, uintptr, uintptr)
+	_Discord_Client_SendLobbyMessageWithMetadata                                func(uintptr, uint64, String, Properties, uintptr, uintptr, uintptr)
+	_Discord_Client_SendUserMessage                                             func(uintptr, uint64, String, uintptr, uintptr, uintptr)
+	_Discord_Client_SendUserMessageWithMetadata                                 func(uintptr, uint64, String, Properties, uintptr, uintptr, uintptr)
 	_Discord_Client_SetMessageCreatedCallback                                   func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_SetMessageDeletedCallback                                   func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_SetMessageUpdatedCallback                                   func(uintptr, uintptr, uintptr, uintptr)
@@ -569,11 +571,11 @@ var (
 	_Discord_Client_GetStatus                                                   func(uintptr) ClientStatus
 	_Discord_Client_OpenConnectedGamesSettingsInDiscord                         func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_SetApplicationId                                            func(uintptr, uint64)
-	_Discord_Client_SetLogDir                                                   func(uintptr, uintptr, LoggingSeverity) uintptr
+	_Discord_Client_SetLogDir                                                   func(uintptr, String, LoggingSeverity) uintptr
 	_Discord_Client_SetStatusChangedCallback                                    func(uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_SetVoiceLogDir                                              func(uintptr, uintptr, LoggingSeverity)
-	_Discord_Client_CreateOrJoinLobby                                           func(uintptr, uintptr, uintptr, uintptr, uintptr)
-	_Discord_Client_CreateOrJoinLobbyWithMetadata                               func(uintptr, uintptr, uintptr, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SetVoiceLogDir                                              func(uintptr, String, LoggingSeverity)
+	_Discord_Client_CreateOrJoinLobby                                           func(uintptr, String, uintptr, uintptr, uintptr)
+	_Discord_Client_CreateOrJoinLobbyWithMetadata                               func(uintptr, String, Properties, Properties, uintptr, uintptr, uintptr)
 	_Discord_Client_GetGuildChannels                                            func(uintptr, uint64, uintptr, uintptr, uintptr)
 	_Discord_Client_GetLobbyHandle                                              func(uintptr, uint64, uintptr) uintptr
 	_Discord_Client_GetLobbyIds                                                 func(uintptr, uintptr)
@@ -591,9 +593,9 @@ var (
 	_Discord_Client_IsDiscordAppInstalled                                       func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_AcceptActivityInvite                                        func(uintptr, uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_ClearRichPresence                                           func(uintptr)
-	_Discord_Client_RegisterLaunchCommand                                       func(uintptr, uint64, uintptr) uintptr
+	_Discord_Client_RegisterLaunchCommand                                       func(uintptr, uint64, String) uintptr
 	_Discord_Client_RegisterLaunchSteamApplication                              func(uintptr, uint64, uint32) uintptr
-	_Discord_Client_SendActivityInvite                                          func(uintptr, uint64, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SendActivityInvite                                          func(uintptr, uint64, String, uintptr, uintptr, uintptr)
 	_Discord_Client_SendActivityJoinRequest                                     func(uintptr, uint64, uintptr, uintptr, uintptr)
 	_Discord_Client_SendActivityJoinRequestReply                                func(uintptr, uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_SetActivityInviteCreatedCallback                            func(uintptr, uintptr, uintptr, uintptr)
@@ -614,10 +616,10 @@ var (
 	_Discord_Client_RejectGameFriendRequest                                     func(uintptr, uint64, uintptr, uintptr, uintptr)
 	_Discord_Client_RemoveDiscordAndGameFriend                                  func(uintptr, uint64, uintptr, uintptr, uintptr)
 	_Discord_Client_RemoveGameFriend                                            func(uintptr, uint64, uintptr, uintptr, uintptr)
-	_Discord_Client_SearchFriendsByUsername                                     func(uintptr, uintptr, uintptr)
-	_Discord_Client_SendDiscordFriendRequest                                    func(uintptr, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SearchFriendsByUsername                                     func(uintptr, String, uintptr)
+	_Discord_Client_SendDiscordFriendRequest                                    func(uintptr, String, uintptr, uintptr, uintptr)
 	_Discord_Client_SendDiscordFriendRequestById                                func(uintptr, uint64, uintptr, uintptr, uintptr)
-	_Discord_Client_SendGameFriendRequest                                       func(uintptr, uintptr, uintptr, uintptr, uintptr)
+	_Discord_Client_SendGameFriendRequest                                       func(uintptr, String, uintptr, uintptr, uintptr)
 	_Discord_Client_SendGameFriendRequestById                                   func(uintptr, uint64, uintptr, uintptr, uintptr)
 	_Discord_Client_SetRelationshipCreatedCallback                              func(uintptr, uintptr, uintptr, uintptr)
 	_Discord_Client_SetRelationshipDeletedCallback                              func(uintptr, uintptr, uintptr, uintptr)
@@ -1228,1391 +1230,39 @@ func registerCallback(cb interface{}) unsafe.Pointer {
 	return unsafe.Pointer(callbackRegistryIdx)
 }
 
-func gateway_Discord_Call_OnParticipantChanged(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
+func gateway_freeUserData(userData uintptr) uintptr {
+	if userData != 0 {
+		callbackMu.Lock()
+		delete(callbackRegistry, userData)
+		callbackMu.Unlock()
 	}
-	cb := cbRaw.(CallOnParticipantChanged)
-	cb(uint64(arg0), arg1 != 0)
 	return 0
 }
 
-func gateway_Discord_Call_OnSpeakingStatusChanged(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(CallOnSpeakingStatusChanged)
-	cb(uint64(arg0), arg1 != 0)
-	return 0
-}
-
-func gateway_Discord_Call_OnStatusChanged(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg3]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(CallOnStatusChanged)
-	cb(CallStatus(arg0), CallError(arg1), int32(arg2))
-	return 0
-}
-
-func gateway_Discord_Call_OnVoiceStateChanged(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(CallOnVoiceStateChanged)
-	cb(uint64(arg0))
-	return 0
-}
-
-func gateway_Discord_Client_AcceptActivityInviteCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientAcceptActivityInviteCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), discordStringToString((*String)(unsafe.Pointer(arg1))))
-	return 0
-}
-
-func gateway_Discord_Client_ActivityInviteCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientActivityInviteCallback)
-	cb((*ActivityInvite)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_ActivityJoinCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientActivityJoinCallback)
-	cb(discordStringToString((*String)(unsafe.Pointer(arg0))))
-	return 0
-}
-
-func gateway_Discord_Client_ActivityJoinWithApplicationCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientActivityJoinWithApplicationCallback)
-	cb(uint64(arg0), discordStringToString((*String)(unsafe.Pointer(arg1))))
-	return 0
-}
-
-func gateway_Discord_Client_AuthorizationCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg3]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientAuthorizationCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), discordStringToString((*String)(unsafe.Pointer(arg1))), discordStringToString((*String)(unsafe.Pointer(arg2))))
-	return 0
-}
-
-func gateway_Discord_Client_AuthorizeDeviceScreenClosedCallback(arg0 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg0]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientAuthorizeDeviceScreenClosedCallback)
-	cb()
-	return 0
-}
-
-func gateway_Discord_Client_AuthorizeRequestCallback(arg0 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg0]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientAuthorizeRequestCallback)
-	cb()
-	return 0
-}
-
-func gateway_Discord_Client_CreateOrJoinLobbyCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientCreateOrJoinLobbyCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_DeleteUserMessageCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientDeleteUserMessageCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_DeviceChangeCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientDeviceChangeCallback)
-	cb(*(*[]AudioDevice)(unsafe.Pointer(arg0)), *(*[]AudioDevice)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_Client_DiscordClientGuildVoiceChannelErrorCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientDiscordClientGuildVoiceChannelErrorCallback)
-	cb(uint64(arg0), (*ClientResult)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_Client_DiscordClientGuildVoiceMemberAddedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientDiscordClientGuildVoiceMemberAddedCallback)
-	cb(uint64(arg0), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_DiscordClientGuildVoiceMemberRemovedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientDiscordClientGuildVoiceMemberRemovedCallback)
-	cb(uint64(arg0), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_DiscordClientGuildVoiceMemberUpdatedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientDiscordClientGuildVoiceMemberUpdatedCallback)
-	cb(uint64(arg0), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_DiscordClientGuildVoiceResultCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientDiscordClientGuildVoiceResultCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_DiscordClientGuildVoiceSpeakingStartedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientDiscordClientGuildVoiceSpeakingStartedCallback)
-	cb(uint64(arg0), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_DiscordClientGuildVoiceSpeakingStoppedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientDiscordClientGuildVoiceSpeakingStoppedCallback)
-	cb(uint64(arg0), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_DiscordClientVoiceChannelSelectedCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientDiscordClientVoiceChannelSelectedCallback)
-	cb(uint64(arg0))
-	return 0
-}
-
-func gateway_Discord_Client_DiscordClientVoiceConnectionStatusChangedCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientDiscordClientVoiceConnectionStatusChangedCallback)
-	cb(discordStringToString((*String)(unsafe.Pointer(arg0))))
-	return 0
-}
-
-func gateway_Discord_Client_EditUserMessageCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientEditUserMessageCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_EndCallCallback(arg0 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg0]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientEndCallCallback)
-	cb()
-	return 0
-}
-
-func gateway_Discord_Client_EndCallsCallback(arg0 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg0]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientEndCallsCallback)
-	cb()
-	return 0
-}
-
-func gateway_Discord_Client_ExchangeChildTokenCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr, arg4 uintptr, arg5 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg5]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientExchangeChildTokenCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), discordStringToString((*String)(unsafe.Pointer(arg1))), AuthorizationTokenType(arg2), int32(arg3), discordStringToString((*String)(unsafe.Pointer(arg4))))
-	return 0
-}
-
-func gateway_Discord_Client_FetchCurrentUserCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg3]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientFetchCurrentUserCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), uint64(arg1), discordStringToString((*String)(unsafe.Pointer(arg2))))
-	return 0
-}
-
-func gateway_Discord_Client_GetCurrentInputDeviceCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientGetCurrentInputDeviceCallback)
-	cb((*AudioDevice)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_GetCurrentOutputDeviceCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientGetCurrentOutputDeviceCallback)
-	cb((*AudioDevice)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_GetDiscordClientConnectedUserCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientGetDiscordClientConnectedUserCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), (*UserHandle)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_Client_GetDiscordClientGuildVoiceChannelCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientGetDiscordClientGuildVoiceChannelCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), (*DiscordClientGuildVoiceSnapshot)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_Client_GetDiscordClientGuildVoiceChannelsCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientGetDiscordClientGuildVoiceChannelsCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]GuildChannel)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_Client_GetGuildChannelsCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientGetGuildChannelsCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]GuildChannel)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_Client_GetInputDevicesCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientGetInputDevicesCallback)
-	cb(*(*[]AudioDevice)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_GetLobbyMessagesCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientGetLobbyMessagesCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]MessageHandle)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_Client_GetOutputDevicesCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientGetOutputDevicesCallback)
-	cb(*(*[]AudioDevice)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_GetUserGuildsCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientGetUserGuildsCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]GuildMinimal)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_Client_GetVoiceSettingsCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientGetVoiceSettingsCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), (*VoiceSettings)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_Client_IsDiscordAppInstalledCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientIsDiscordAppInstalledCallback)
-	cb(arg0 != 0)
-	return 0
-}
-
-func gateway_Discord_Client_JoinLinkedLobbyGuildCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientJoinLinkedLobbyGuildCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), discordStringToString((*String)(unsafe.Pointer(arg1))))
-	return 0
-}
-
-func gateway_Discord_Client_LeaveLobbyCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientLeaveLobbyCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_LinkOrUnlinkChannelCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientLinkOrUnlinkChannelCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_LobbyCreatedCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientLobbyCreatedCallback)
-	cb(uint64(arg0))
-	return 0
-}
-
-func gateway_Discord_Client_LobbyDeletedCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientLobbyDeletedCallback)
-	cb(uint64(arg0))
-	return 0
-}
-
-func gateway_Discord_Client_LobbyMemberAddedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientLobbyMemberAddedCallback)
-	cb(uint64(arg0), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_LobbyMemberRemovedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientLobbyMemberRemovedCallback)
-	cb(uint64(arg0), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_LobbyMemberUpdatedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientLobbyMemberUpdatedCallback)
-	cb(uint64(arg0), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_LobbyUpdatedCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientLobbyUpdatedCallback)
-	cb(uint64(arg0))
-	return 0
-}
-
-func gateway_Discord_Client_LogCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientLogCallback)
-	cb(discordStringToString((*String)(unsafe.Pointer(arg0))), LoggingSeverity(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_MessageCreatedCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientMessageCreatedCallback)
-	cb(uint64(arg0))
-	return 0
-}
-
-func gateway_Discord_Client_MessageDeletedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientMessageDeletedCallback)
-	cb(uint64(arg0), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_MessageUpdatedCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientMessageUpdatedCallback)
-	cb(uint64(arg0))
-	return 0
-}
-
-func gateway_Discord_Client_NoAudioInputCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientNoAudioInputCallback)
-	cb(arg0 != 0)
-	return 0
-}
-
-func gateway_Discord_Client_OnStatusChanged(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg3]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientOnStatusChanged)
-	cb(ClientStatus(arg0), ClientError(arg1), int32(arg2))
-	return 0
-}
-
-func gateway_Discord_Client_OpenConnectedGamesSettingsInDiscordCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientOpenConnectedGamesSettingsInDiscordCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_OpenMessageInDiscordCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientOpenMessageInDiscordCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_ProvisionalUserMergeRequiredCallback(arg0 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg0]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientProvisionalUserMergeRequiredCallback)
-	cb()
-	return 0
-}
-
-func gateway_Discord_Client_RelationshipCreatedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientRelationshipCreatedCallback)
-	cb(uint64(arg0), arg1 != 0)
-	return 0
-}
-
-func gateway_Discord_Client_RelationshipDeletedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientRelationshipDeletedCallback)
-	cb(uint64(arg0), arg1 != 0)
-	return 0
-}
-
-func gateway_Discord_Client_RelationshipGroupsUpdatedCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientRelationshipGroupsUpdatedCallback)
-	cb(uint64(arg0))
-	return 0
-}
-
-func gateway_Discord_Client_RevokeTokenCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientRevokeTokenCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_SendActivityInviteCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientSendActivityInviteCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_SendFriendRequestCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientSendFriendRequestCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_SendUserMessageCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientSendUserMessageCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_Client_SetInputDeviceCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientSetInputDeviceCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_SetOutputDeviceCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientSetOutputDeviceCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_TokenExchangeCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr, arg4 uintptr, arg5 uintptr, arg6 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg6]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientTokenExchangeCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), discordStringToString((*String)(unsafe.Pointer(arg1))), discordStringToString((*String)(unsafe.Pointer(arg2))), AuthorizationTokenType(arg3), int32(arg4), discordStringToString((*String)(unsafe.Pointer(arg5))))
-	return 0
-}
-
-func gateway_Discord_Client_TokenExpirationCallback(arg0 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg0]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientTokenExpirationCallback)
-	cb()
-	return 0
-}
-
-func gateway_Discord_Client_UnmergeIntoProvisionalAccountCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientUnmergeIntoProvisionalAccountCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_UpdateProvisionalAccountDisplayNameCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientUpdateProvisionalAccountDisplayNameCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_UpdateRelationshipCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientUpdateRelationshipCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_UpdateRichPresenceCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientUpdateRichPresenceCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_UpdateStatusCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientUpdateStatusCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_UpdateTokenCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientUpdateTokenCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_UserAudioCapturedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr, arg4 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg4]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientUserAudioCapturedCallback)
-	cb((*int16)(unsafe.Pointer(arg0)), uint64(arg1), int32(arg2), uint64(arg3))
-	return 0
-}
-
-func gateway_Discord_Client_UserAudioReceivedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr, arg4 uintptr, arg5 uintptr, arg6 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg6]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientUserAudioReceivedCallback)
-	cb(uint64(arg0), (*int16)(unsafe.Pointer(arg1)), uint64(arg2), int32(arg3), uint64(arg4), (*bool)(unsafe.Pointer(arg5)))
-	return 0
-}
-
-func gateway_Discord_Client_UserMessageSummariesCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientUserMessageSummariesCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]UserMessageSummary)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_Client_UserMessagesWithLimitCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientUserMessagesWithLimitCallback)
-	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]MessageHandle)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_Client_UserUpdatedCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientUserUpdatedCallback)
-	cb(uint64(arg0))
-	return 0
-}
-
-func gateway_Discord_Client_VoiceParticipantChangedCallback(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg3]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientVoiceParticipantChangedCallback)
-	cb(uint64(arg0), uint64(arg1), arg2 != 0)
-	return 0
-}
-
-func gateway_Discord_Client_VoiceSettingsUpdatedCallback(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(ClientVoiceSettingsUpdatedCallback)
-	cb((*VoiceSettings)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_ActivityInvitePtr_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ActivityInvite))
-	cb((*ActivityInvite)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_AudioDevicePtr_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*AudioDevice))
-	cb((*AudioDevice)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_AudioDeviceSpan_Discord_AudioDeviceSpan_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func([]AudioDevice, []AudioDevice))
-	cb(*(*[]AudioDevice)(unsafe.Pointer(arg0)), *(*[]AudioDevice)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_AudioDeviceSpan_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func([]AudioDevice))
-	cb(*(*[]AudioDevice)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Call_Status_Discord_Call_Error_int32_t_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg3]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(CallStatus, CallError, int32))
-	cb(CallStatus(arg0), CallError(arg1), int32(arg2))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_Discord_DiscordClientGuildVoiceSnapshotPtr_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, *DiscordClientGuildVoiceSnapshot))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), (*DiscordClientGuildVoiceSnapshot)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_Discord_GuildChannelSpan_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, []GuildChannel))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]GuildChannel)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_Discord_GuildMinimalSpan_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, []GuildMinimal))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]GuildMinimal)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_Discord_MessageHandleSpan_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, []MessageHandle))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]MessageHandle)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_Discord_String_Discord_AuthorizationTokenType_int32_t_Discord_String_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr, arg4 uintptr, arg5 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg5]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, string, AuthorizationTokenType, int32, string))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), discordStringToString((*String)(unsafe.Pointer(arg1))), AuthorizationTokenType(arg2), int32(arg3), discordStringToString((*String)(unsafe.Pointer(arg4))))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_Discord_String_Discord_String_Discord_AuthorizationTokenType_int32_t_Discord_String_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr, arg4 uintptr, arg5 uintptr, arg6 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg6]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, string, string, AuthorizationTokenType, int32, string))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), discordStringToString((*String)(unsafe.Pointer(arg1))), discordStringToString((*String)(unsafe.Pointer(arg2))), AuthorizationTokenType(arg3), int32(arg4), discordStringToString((*String)(unsafe.Pointer(arg5))))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_Discord_String_Discord_String_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg3]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, string, string))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), discordStringToString((*String)(unsafe.Pointer(arg1))), discordStringToString((*String)(unsafe.Pointer(arg2))))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_Discord_String_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, string))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), discordStringToString((*String)(unsafe.Pointer(arg1))))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_Discord_UserHandlePtr_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, *UserHandle))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), (*UserHandle)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_Discord_UserMessageSummarySpan_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, []UserMessageSummary))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), *(*[]UserMessageSummary)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_Discord_VoiceSettingsPtr_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, *VoiceSettings))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), (*VoiceSettings)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_uint64_t_Discord_String_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg3]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, uint64, string))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), uint64(arg1), discordStringToString((*String)(unsafe.Pointer(arg2))))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_uint64_t_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult, uint64))
-	cb((*ClientResult)(unsafe.Pointer(arg0)), uint64(arg1))
-	return 0
-}
-
-func gateway_Discord_ClientResultPtr_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*ClientResult))
-	cb((*ClientResult)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_Discord_Client_Status_Discord_Client_Error_int32_t_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg3]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(ClientStatus, ClientError, int32))
-	cb(ClientStatus(arg0), ClientError(arg1), int32(arg2))
-	return 0
-}
-
-func gateway_Discord_String_Discord_LoggingSeverity_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(string, LoggingSeverity))
-	cb(discordStringToString((*String)(unsafe.Pointer(arg0))), LoggingSeverity(arg1))
-	return 0
-}
-
-func gateway_Discord_String_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(string))
-	cb(discordStringToString((*String)(unsafe.Pointer(arg0))))
-	return 0
-}
-
-func gateway_Discord_VoiceSettingsPtr_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*VoiceSettings))
-	cb((*VoiceSettings)(unsafe.Pointer(arg0)))
-	return 0
-}
-
-func gateway_bool_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(bool))
-	cb(arg0 != 0)
-	return 0
-}
-
-func gateway_int16_tPtr_uint64_t_int32_t_uint64_t_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr, arg4 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg4]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(*int16, uint64, int32, uint64))
-	cb((*int16)(unsafe.Pointer(arg0)), uint64(arg1), int32(arg2), uint64(arg3))
-	return 0
-}
-
-func gateway_uint64_t_Discord_ClientResultPtr_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(uint64, *ClientResult))
-	cb(uint64(arg0), (*ClientResult)(unsafe.Pointer(arg1)))
-	return 0
-}
-
-func gateway_uint64_t_Discord_String_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(uint64, string))
-	cb(uint64(arg0), discordStringToString((*String)(unsafe.Pointer(arg1))))
-	return 0
-}
-
-func gateway_uint64_t_bool_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(uint64, bool))
-	cb(uint64(arg0), arg1 != 0)
-	return 0
-}
-
-func gateway_uint64_t_int16_tPtr_uint64_t_int32_t_uint64_t_boolPtr_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr, arg4 uintptr, arg5 uintptr, arg6 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg6]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(uint64, *int16, uint64, int32, uint64, *bool))
-	cb(uint64(arg0), (*int16)(unsafe.Pointer(arg1)), uint64(arg2), int32(arg3), uint64(arg4), (*bool)(unsafe.Pointer(arg5)))
-	return 0
-}
-
-func gateway_uint64_t_uint64_t_bool_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr, arg3 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg3]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(uint64, uint64, bool))
-	cb(uint64(arg0), uint64(arg1), arg2 != 0)
-	return 0
-}
-
-func gateway_uint64_t_uint64_t_voidPtr(arg0 uintptr, arg1 uintptr, arg2 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg2]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(uint64, uint64))
-	cb(uint64(arg0), uint64(arg1))
-	return 0
-}
-
-func gateway_uint64_t_voidPtr(arg0 uintptr, arg1 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg1]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func(uint64))
-	cb(uint64(arg0))
-	return 0
-}
-
-func gateway_voidPtr(arg0 uintptr) uintptr {
-	callbackMu.Lock()
-	cbRaw, ok := callbackRegistry[arg0]
-	callbackMu.Unlock()
-	if !ok {
-		return 0
-	}
-	cb := cbRaw.(func())
-	cb()
-	return 0
+func getFreeUserDataCallbackPtr() uintptr {
+	cbOnce_freeUserData.Do(func() {
+		cbPtr_freeUserData = purego.NewCallback(gateway_freeUserData)
+	})
+	return cbPtr_freeUserData
 }
 
 func discordStringToString(ds *String) string {
-	if ds == nil || ds.ptr == nil {
+	if ds == nil || ds.ptr == nil || ds.size == 0 {
 		return ""
 	}
 	return string(unsafe.Slice(ds.ptr, int(ds.size)))
+}
+
+func discordStringToStringAndFree(ds *String) string {
+	if ds == nil || ds.ptr == nil {
+		return ""
+	}
+	var res string
+	if ds.size > 0 {
+		res = string(unsafe.Slice(ds.ptr, int(ds.size)))
+	}
+	Free(unsafe.Pointer(ds.ptr))
+	return res
 }
 
 func stringToDiscordString(s string) String {
@@ -3007,10 +1657,23 @@ type ActivityButtonSpan struct {
 }
 
 func ActivityButtonSpanToSlice(s ActivityButtonSpan) []ActivityButton {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func ActivityButtonSpanToSliceAndFree(s ActivityButtonSpan) []ActivityButton {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []ActivityButton
+	if s.size > 0 {
+		out = make([]ActivityButton, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToActivityButtonSpan(s []ActivityButton) ActivityButtonSpan {
@@ -3093,10 +1756,23 @@ type AudioDeviceSpan struct {
 }
 
 func AudioDeviceSpanToSlice(s AudioDeviceSpan) []AudioDevice {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func AudioDeviceSpanToSliceAndFree(s AudioDeviceSpan) []AudioDevice {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []AudioDevice
+	if s.size > 0 {
+		out = make([]AudioDevice, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToAudioDeviceSpan(s []AudioDevice) AudioDeviceSpan {
@@ -3149,10 +1825,23 @@ type CallSpan struct {
 }
 
 func CallSpanToSlice(s CallSpan) []Call {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func CallSpanToSliceAndFree(s CallSpan) []Call {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []Call
+	if s.size > 0 {
+		out = make([]Call, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToCallSpan(s []Call) CallSpan {
@@ -3223,10 +1912,23 @@ type DiscordClientGuildVoiceMemberSpan struct {
 }
 
 func DiscordClientGuildVoiceMemberSpanToSlice(s DiscordClientGuildVoiceMemberSpan) []DiscordClientGuildVoiceMember {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func DiscordClientGuildVoiceMemberSpanToSliceAndFree(s DiscordClientGuildVoiceMemberSpan) []DiscordClientGuildVoiceMember {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []DiscordClientGuildVoiceMember
+	if s.size > 0 {
+		out = make([]DiscordClientGuildVoiceMember, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToDiscordClientGuildVoiceMemberSpan(s []DiscordClientGuildVoiceMember) DiscordClientGuildVoiceMemberSpan {
@@ -3253,10 +1955,23 @@ type GuildChannelSpan struct {
 }
 
 func GuildChannelSpanToSlice(s GuildChannelSpan) []GuildChannel {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func GuildChannelSpanToSliceAndFree(s GuildChannelSpan) []GuildChannel {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []GuildChannel
+	if s.size > 0 {
+		out = make([]GuildChannel, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToGuildChannelSpan(s []GuildChannel) GuildChannelSpan {
@@ -3279,10 +1994,23 @@ type GuildMinimalSpan struct {
 }
 
 func GuildMinimalSpanToSlice(s GuildMinimalSpan) []GuildMinimal {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func GuildMinimalSpanToSliceAndFree(s GuildMinimalSpan) []GuildMinimal {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []GuildMinimal
+	if s.size > 0 {
+		out = make([]GuildMinimal, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToGuildMinimalSpan(s []GuildMinimal) GuildMinimalSpan {
@@ -3324,10 +2052,23 @@ type LobbyMemberHandleSpan struct {
 }
 
 func LobbyMemberHandleSpanToSlice(s LobbyMemberHandleSpan) []LobbyMemberHandle {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func LobbyMemberHandleSpanToSliceAndFree(s LobbyMemberHandleSpan) []LobbyMemberHandle {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []LobbyMemberHandle
+	if s.size > 0 {
+		out = make([]LobbyMemberHandle, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToLobbyMemberHandleSpan(s []LobbyMemberHandle) LobbyMemberHandleSpan {
@@ -3350,10 +2091,23 @@ type MessageHandleSpan struct {
 }
 
 func MessageHandleSpanToSlice(s MessageHandleSpan) []MessageHandle {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func MessageHandleSpanToSliceAndFree(s MessageHandleSpan) []MessageHandle {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []MessageHandle
+	if s.size > 0 {
+		out = make([]MessageHandle, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToMessageHandleSpan(s []MessageHandle) MessageHandleSpan {
@@ -3382,10 +2136,23 @@ type RelationshipHandleSpan struct {
 }
 
 func RelationshipHandleSpanToSlice(s RelationshipHandleSpan) []RelationshipHandle {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func RelationshipHandleSpanToSliceAndFree(s RelationshipHandleSpan) []RelationshipHandle {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []RelationshipHandle
+	if s.size > 0 {
+		out = make([]RelationshipHandle, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToRelationshipHandleSpan(s []RelationshipHandle) RelationshipHandleSpan {
@@ -3409,10 +2176,23 @@ type UInt64Span struct {
 }
 
 func UInt64SpanToSlice(s UInt64Span) []uint64 {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func UInt64SpanToSliceAndFree(s UInt64Span) []uint64 {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []uint64
+	if s.size > 0 {
+		out = make([]uint64, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToUInt64Span(s []uint64) UInt64Span {
@@ -3435,10 +2215,23 @@ type UserApplicationProfileHandleSpan struct {
 }
 
 func UserApplicationProfileHandleSpanToSlice(s UserApplicationProfileHandleSpan) []UserApplicationProfileHandle {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func UserApplicationProfileHandleSpanToSliceAndFree(s UserApplicationProfileHandleSpan) []UserApplicationProfileHandle {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []UserApplicationProfileHandle
+	if s.size > 0 {
+		out = make([]UserApplicationProfileHandle, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToUserApplicationProfileHandleSpan(s []UserApplicationProfileHandle) UserApplicationProfileHandleSpan {
@@ -3461,10 +2254,23 @@ type UserHandleSpan struct {
 }
 
 func UserHandleSpanToSlice(s UserHandleSpan) []UserHandle {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func UserHandleSpanToSliceAndFree(s UserHandleSpan) []UserHandle {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []UserHandle
+	if s.size > 0 {
+		out = make([]UserHandle, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToUserHandleSpan(s []UserHandle) UserHandleSpan {
@@ -3487,10 +2293,23 @@ type UserMessageSummarySpan struct {
 }
 
 func UserMessageSummarySpanToSlice(s UserMessageSummarySpan) []UserMessageSummary {
-	if s.ptr == nil {
+	if s.ptr == nil || s.size == 0 {
 		return nil
 	}
 	return unsafe.Slice(s.ptr, int(s.size))
+}
+
+func UserMessageSummarySpanToSliceAndFree(s UserMessageSummarySpan) []UserMessageSummary {
+	if s.ptr == nil {
+		return nil
+	}
+	var out []UserMessageSummary
+	if s.size > 0 {
+		out = make([]UserMessageSummary, int(s.size))
+		copy(out, unsafe.Slice(s.ptr, int(s.size)))
+	}
+	Free(unsafe.Pointer(s.ptr))
+	return out
 }
 
 func sliceToUserMessageSummarySpan(s []UserMessageSummary) UserMessageSummarySpan {
@@ -3693,7 +2512,8 @@ func Free(Ptr unsafe.Pointer) {
 }
 
 func FreeProperties(Props Properties) {
-	_Discord_FreeProperties(uintptr(unsafe.Pointer(&Props)))
+	_Discord_FreeProperties(Props)
+	runtime.KeepAlive(&Props)
 }
 
 func SetFreeThreaded() {
@@ -3776,24 +2596,26 @@ func (self *ActivityInvite) ParentApplicationId() uint64 {
 
 func (self *ActivityInvite) SetPartyId(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_ActivityInvite_SetPartyId(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_ActivityInvite_SetPartyId(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *ActivityInvite) PartyId() string {
-	var res_out string
+	var res_out String
 	_Discord_ActivityInvite_PartyId(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ActivityInvite) SetSessionId(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_ActivityInvite_SetSessionId(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_ActivityInvite_SetSessionId(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *ActivityInvite) SessionId() string {
-	var res_out string
+	var res_out String
 	_Discord_ActivityInvite_SessionId(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ActivityInvite) SetIsValid(Value bool) {
@@ -3824,78 +2646,120 @@ func (self *ActivityAssets) Clone(Arg0 *ActivityAssets) {
 func (self *ActivityAssets) SetLargeImage(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_ActivityAssets_SetLargeImage(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *ActivityAssets) LargeImage() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_ActivityAssets_LargeImage(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *ActivityAssets) SetLargeText(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_ActivityAssets_SetLargeText(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *ActivityAssets) LargeText() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_ActivityAssets_LargeText(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *ActivityAssets) SetLargeUrl(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_ActivityAssets_SetLargeUrl(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *ActivityAssets) LargeUrl() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_ActivityAssets_LargeUrl(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *ActivityAssets) SetSmallImage(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_ActivityAssets_SetSmallImage(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *ActivityAssets) SmallImage() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_ActivityAssets_SmallImage(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *ActivityAssets) SetSmallText(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_ActivityAssets_SetSmallText(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *ActivityAssets) SmallText() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_ActivityAssets_SmallText(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *ActivityAssets) SetSmallUrl(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_ActivityAssets_SetSmallUrl(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *ActivityAssets) SmallUrl() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_ActivityAssets_SmallUrl(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *ActivityAssets) SetInviteCoverImage(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_ActivityAssets_SetInviteCoverImage(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *ActivityAssets) InviteCoverImage() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_ActivityAssets_InviteCoverImage(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *ActivityTimestamps) Init() {
@@ -3942,13 +2806,14 @@ func (self *ActivityParty) Clone(Arg0 *ActivityParty) {
 
 func (self *ActivityParty) SetId(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_ActivityParty_SetId(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_ActivityParty_SetId(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *ActivityParty) Id() string {
-	var res_out string
+	var res_out String
 	_Discord_ActivityParty_Id(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ActivityParty) SetCurrentSize(Value int32) {
@@ -3992,13 +2857,14 @@ func (self *ActivitySecrets) Clone(Arg0 *ActivitySecrets) {
 
 func (self *ActivitySecrets) SetJoin(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_ActivitySecrets_SetJoin(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_ActivitySecrets_SetJoin(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *ActivitySecrets) Join() string {
-	var res_out string
+	var res_out String
 	_Discord_ActivitySecrets_Join(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ActivityButton) Init() {
@@ -4015,24 +2881,26 @@ func (self *ActivityButton) Clone(Arg0 *ActivityButton) {
 
 func (self *ActivityButton) SetLabel(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_ActivityButton_SetLabel(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_ActivityButton_SetLabel(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *ActivityButton) Label() string {
-	var res_out string
+	var res_out String
 	_Discord_ActivityButton_Label(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ActivityButton) SetUrl(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_ActivityButton_SetUrl(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_ActivityButton_SetUrl(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *ActivityButton) Url() string {
-	var res_out string
+	var res_out String
 	_Discord_ActivityButton_Url(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *Activity) Init() {
@@ -4057,20 +2925,21 @@ func (self *Activity) Equals(Other *Activity) bool {
 }
 
 func (self *Activity) GetButtons() []ActivityButton {
-	var res_out []ActivityButton
+	var res_out ActivityButtonSpan
 	_Discord_Activity_GetButtons(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return ActivityButtonSpanToSliceAndFree(res_out)
 }
 
 func (self *Activity) SetName(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_Activity_SetName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_Activity_SetName(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *Activity) Name() string {
-	var res_out string
+	var res_out String
 	_Discord_Activity_Name(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *Activity) SetType(Value ActivityTypes) {
@@ -4095,45 +2964,69 @@ func (self *Activity) StatusDisplayType() (StatusDisplayTypes, bool) {
 func (self *Activity) SetState(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_Activity_SetState(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *Activity) State() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_Activity_State(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *Activity) SetStateUrl(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_Activity_SetStateUrl(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *Activity) StateUrl() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_Activity_StateUrl(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *Activity) SetDetails(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_Activity_SetDetails(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *Activity) Details() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_Activity_Details(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *Activity) SetDetailsUrl(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_Activity_SetDetailsUrl(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *Activity) DetailsUrl() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_Activity_DetailsUrl(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *Activity) SetApplicationId(Value *uint64) {
@@ -4214,9 +3107,9 @@ func (self *ClientResult) Clone(Arg0 *ClientResult) {
 }
 
 func (self *ClientResult) ToString() string {
-	var res_out string
+	var res_out String
 	_Discord_ClientResult_ToString(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ClientResult) SetType(Value ErrorType) {
@@ -4230,13 +3123,14 @@ func (self *ClientResult) Type() ErrorType {
 
 func (self *ClientResult) SetError(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_ClientResult_SetError(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_ClientResult_SetError(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *ClientResult) Error() string {
-	var res_out string
+	var res_out String
 	_Discord_ClientResult_Error(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ClientResult) SetErrorCode(Value int32) {
@@ -4259,13 +3153,14 @@ func (self *ClientResult) Status() HttpStatusCode {
 
 func (self *ClientResult) SetResponseBody(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_ClientResult_SetResponseBody(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_ClientResult_SetResponseBody(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *ClientResult) ResponseBody() string {
-	var res_out string
+	var res_out String
 	_Discord_ClientResult_ResponseBody(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ClientResult) SetSuccessful(Value bool) {
@@ -4326,13 +3221,14 @@ func (self *AuthorizationCodeChallenge) Method() AuthenticationCodeChallengeMeth
 
 func (self *AuthorizationCodeChallenge) SetChallenge(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_AuthorizationCodeChallenge_SetChallenge(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_AuthorizationCodeChallenge_SetChallenge(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *AuthorizationCodeChallenge) Challenge() string {
-	var res_out string
+	var res_out String
 	_Discord_AuthorizationCodeChallenge_Challenge(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *AuthorizationCodeVerifier) Drop() {
@@ -4355,13 +3251,14 @@ func (self *AuthorizationCodeVerifier) Challenge() AuthorizationCodeChallenge {
 
 func (self *AuthorizationCodeVerifier) SetVerifier(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_AuthorizationCodeVerifier_SetVerifier(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_AuthorizationCodeVerifier_SetVerifier(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *AuthorizationCodeVerifier) Verifier() string {
-	var res_out string
+	var res_out String
 	_Discord_AuthorizationCodeVerifier_Verifier(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *AuthorizationArgs) Init() {
@@ -4387,35 +3284,48 @@ func (self *AuthorizationArgs) ClientId() uint64 {
 
 func (self *AuthorizationArgs) SetScopes(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_AuthorizationArgs_SetScopes(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_AuthorizationArgs_SetScopes(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *AuthorizationArgs) Scopes() string {
-	var res_out string
+	var res_out String
 	_Discord_AuthorizationArgs_Scopes(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *AuthorizationArgs) SetState(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_AuthorizationArgs_SetState(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *AuthorizationArgs) State() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_AuthorizationArgs_State(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *AuthorizationArgs) SetNonce(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_AuthorizationArgs_SetNonce(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *AuthorizationArgs) Nonce() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_AuthorizationArgs_Nonce(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *AuthorizationArgs) SetCodeChallenge(Value *AuthorizationCodeChallenge) {
@@ -4441,12 +3351,18 @@ func (self *AuthorizationArgs) IntegrationType() (IntegrationType, bool) {
 func (self *AuthorizationArgs) SetCustomSchemeParam(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_AuthorizationArgs_SetCustomSchemeParam(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *AuthorizationArgs) CustomSchemeParam() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_AuthorizationArgs_CustomSchemeParam(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *DeviceAuthorizationArgs) Init() {
@@ -4472,13 +3388,14 @@ func (self *DeviceAuthorizationArgs) ClientId() uint64 {
 
 func (self *DeviceAuthorizationArgs) SetScopes(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_DeviceAuthorizationArgs_SetScopes(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_DeviceAuthorizationArgs_SetScopes(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *DeviceAuthorizationArgs) Scopes() string {
-	var res_out string
+	var res_out String
 	_Discord_DeviceAuthorizationArgs_Scopes(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *VoiceStateHandle) Drop() {
@@ -4534,9 +3451,9 @@ func (self *Call) Clone(Other *Call) {
 }
 
 func CallErrorToString(Type CallError) string {
-	var res_out string
+	var res_out String
 	_Discord_Call_ErrorToString(CallError(Type), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *Call) GetAudioMode() AudioModeType {
@@ -4560,9 +3477,9 @@ func (self *Call) GetLocalMute(UserId uint64) bool {
 }
 
 func (self *Call) GetParticipants() []uint64 {
-	var res_out []uint64
+	var res_out UInt64Span
 	_Discord_Call_GetParticipants(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return UInt64SpanToSliceAndFree(res_out)
 }
 
 func (self *Call) GetParticipantVolume(UserId uint64) float32 {
@@ -4620,15 +3537,35 @@ func (self *Call) SetLocalMute(UserId uint64, Mute bool) {
 }
 
 func (self *Call) SetOnVoiceStateChangedCallback(Cb CallOnVoiceStateChanged) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Call_OnVoiceStateChanged)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Call_SetOnVoiceStateChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordCallOnVoiceStateChanged()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Call_SetOnVoiceStateChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Call) SetParticipantChangedCallback(Cb CallOnParticipantChanged) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Call_OnParticipantChanged)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Call_SetParticipantChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordCallOnParticipantChanged()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Call_SetParticipantChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Call) SetParticipantVolume(UserId uint64, Volume float32) {
@@ -4664,15 +3601,35 @@ func (self *Call) SetSelfMute(Mute bool) {
 }
 
 func (self *Call) SetSpeakingStatusChangedCallback(Cb CallOnSpeakingStatusChanged) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Call_OnSpeakingStatusChanged)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Call_SetSpeakingStatusChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordCallOnSpeakingStatusChanged()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Call_SetSpeakingStatusChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Call) SetStatusChangedCallback(Cb CallOnStatusChanged) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Call_OnStatusChanged)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Call_SetStatusChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordCallOnStatusChanged()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Call_SetStatusChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Call) SetVADThreshold(Automatic bool, Threshold float32) {
@@ -4684,9 +3641,9 @@ func (self *Call) SetVADThreshold(Automatic bool, Threshold float32) {
 }
 
 func CallStatusToString(Type CallStatus) string {
-	var res_out string
+	var res_out String
 	_Discord_Call_StatusToString(CallStatus(Type), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ChannelHandle) Drop() {
@@ -4703,15 +3660,15 @@ func (self *ChannelHandle) Id() uint64 {
 }
 
 func (self *ChannelHandle) Name() string {
-	var res_out string
+	var res_out String
 	_Discord_ChannelHandle_Name(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ChannelHandle) Recipients() []uint64 {
-	var res_out []uint64
+	var res_out UInt64Span
 	_Discord_ChannelHandle_Recipients(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return UInt64SpanToSliceAndFree(res_out)
 }
 
 func (self *ChannelHandle) Type() ChannelType {
@@ -4738,13 +3695,14 @@ func (self *GuildMinimal) Id() uint64 {
 
 func (self *GuildMinimal) SetName(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_GuildMinimal_SetName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_GuildMinimal_SetName(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *GuildMinimal) Name() string {
-	var res_out string
+	var res_out String
 	_Discord_GuildMinimal_Name(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *GuildChannel) Drop() {
@@ -4766,13 +3724,14 @@ func (self *GuildChannel) Id() uint64 {
 
 func (self *GuildChannel) SetName(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_GuildChannel_SetName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_GuildChannel_SetName(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *GuildChannel) Name() string {
-	var res_out string
+	var res_out String
 	_Discord_GuildChannel_Name(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *GuildChannel) SetType(Value ChannelType) {
@@ -4888,13 +3847,14 @@ func (self *LinkedChannel) Id() uint64 {
 
 func (self *LinkedChannel) SetName(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_LinkedChannel_SetName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_LinkedChannel_SetName(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *LinkedChannel) Name() string {
-	var res_out string
+	var res_out String
 	_Discord_LinkedChannel_Name(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *LinkedChannel) SetGuildId(Value uint64) {
@@ -4949,27 +3909,31 @@ func (self *UserApplicationProfileHandle) Clone(Other *UserApplicationProfileHan
 }
 
 func (self *UserApplicationProfileHandle) AvatarHash() string {
-	var res_out string
+	var res_out String
 	_Discord_UserApplicationProfileHandle_AvatarHash(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *UserApplicationProfileHandle) Metadata() string {
-	var res_out string
+	var res_out String
 	_Discord_UserApplicationProfileHandle_Metadata(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *UserApplicationProfileHandle) ProviderId() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_UserApplicationProfileHandle_ProviderId(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *UserApplicationProfileHandle) ProviderIssuedUserId() string {
-	var res_out string
+	var res_out String
 	_Discord_UserApplicationProfileHandle_ProviderIssuedUserId(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *UserApplicationProfileHandle) ProviderType() ExternalIdentityProviderType {
@@ -4978,9 +3942,9 @@ func (self *UserApplicationProfileHandle) ProviderType() ExternalIdentityProvide
 }
 
 func (self *UserApplicationProfileHandle) Username() string {
-	var res_out string
+	var res_out String
 	_Discord_UserApplicationProfileHandle_Username(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *UserHandle) Drop() {
@@ -4992,27 +3956,31 @@ func (self *UserHandle) Clone(Arg0 *UserHandle) {
 }
 
 func (self *UserHandle) Avatar() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_UserHandle_Avatar(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func UserHandleAvatarTypeToString(Type UserHandleAvatarType) string {
-	var res_out string
+	var res_out String
 	_Discord_UserHandle_AvatarTypeToString(UserHandleAvatarType(Type), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *UserHandle) AvatarUrl(AnimatedType UserHandleAvatarType, StaticType UserHandleAvatarType) string {
-	var res_out string
+	var res_out String
 	_Discord_UserHandle_AvatarUrl(uintptr(unsafe.Pointer(self)), UserHandleAvatarType(AnimatedType), UserHandleAvatarType(StaticType), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *UserHandle) DisplayName() string {
-	var res_out string
+	var res_out String
 	_Discord_UserHandle_DisplayName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *UserHandle) GameActivity() (Activity, bool) {
@@ -5022,9 +3990,13 @@ func (self *UserHandle) GameActivity() (Activity, bool) {
 }
 
 func (self *UserHandle) GlobalName() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_UserHandle_GlobalName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *UserHandle) Id() uint64 {
@@ -5049,15 +4021,15 @@ func (self *UserHandle) Status() StatusType {
 }
 
 func (self *UserHandle) UserApplicationProfiles() []UserApplicationProfileHandle {
-	var res_out []UserApplicationProfileHandle
+	var res_out UserApplicationProfileHandleSpan
 	_Discord_UserHandle_UserApplicationProfiles(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return UserApplicationProfileHandleSpanToSliceAndFree(res_out)
 }
 
 func (self *UserHandle) Username() string {
-	var res_out string
+	var res_out String
 	_Discord_UserHandle_Username(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *LobbyMemberHandle) Drop() {
@@ -5127,15 +4099,15 @@ func (self *LobbyHandle) LinkedChannel() (LinkedChannel, bool) {
 }
 
 func (self *LobbyHandle) LobbyMemberIds() []uint64 {
-	var res_out []uint64
+	var res_out UInt64Span
 	_Discord_LobbyHandle_LobbyMemberIds(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return UInt64SpanToSliceAndFree(res_out)
 }
 
 func (self *LobbyHandle) LobbyMembers() []LobbyMemberHandle {
-	var res_out []LobbyMemberHandle
+	var res_out LobbyMemberHandleSpan
 	_Discord_LobbyHandle_LobbyMembers(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return LobbyMemberHandleSpanToSliceAndFree(res_out)
 }
 
 func (self *LobbyHandle) Metadata() Properties {
@@ -5162,9 +4134,9 @@ func (self *AdditionalContent) Equals(Rhs *AdditionalContent) bool {
 }
 
 func AdditionalContentTypeToString(Type AdditionalContentType) string {
-	var res_out string
+	var res_out String
 	_Discord_AdditionalContent_TypeToString(AdditionalContentType(Type), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *AdditionalContent) SetType(Value AdditionalContentType) {
@@ -5179,12 +4151,18 @@ func (self *AdditionalContent) Type() AdditionalContentType {
 func (self *AdditionalContent) SetTitle(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_AdditionalContent_SetTitle(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *AdditionalContent) Title() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_AdditionalContent_Title(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *AdditionalContent) SetCount(Value uint8) {
@@ -5211,9 +4189,13 @@ func (self *MessageHandle) AdditionalContent() (AdditionalContent, bool) {
 }
 
 func (self *MessageHandle) AdditionalName() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_MessageHandle_AdditionalName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *MessageHandle) ApplicationId() (uint64, bool) {
@@ -5245,9 +4227,9 @@ func (self *MessageHandle) ChannelId() uint64 {
 }
 
 func (self *MessageHandle) Content() string {
-	var res_out string
+	var res_out String
 	_Discord_MessageHandle_Content(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *MessageHandle) DisclosureType() (DisclosureTypes, bool) {
@@ -5285,9 +4267,9 @@ func (self *MessageHandle) ModerationMetadata() Properties {
 }
 
 func (self *MessageHandle) RawContent() string {
-	var res_out string
+	var res_out String
 	_Discord_MessageHandle_RawContent(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *MessageHandle) Recipient() (UserHandle, bool) {
@@ -5326,24 +4308,26 @@ func (self *AudioDevice) Equals(Rhs *AudioDevice) bool {
 
 func (self *AudioDevice) SetId(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_AudioDevice_SetId(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_AudioDevice_SetId(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *AudioDevice) Id() string {
-	var res_out string
+	var res_out String
 	_Discord_AudioDevice_Id(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *AudioDevice) SetName(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_AudioDevice_SetName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_AudioDevice_SetName(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *AudioDevice) Name() string {
-	var res_out string
+	var res_out String
 	_Discord_AudioDevice_Name(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *AudioDevice) SetIsDefault(Value bool) {
@@ -5404,13 +4388,14 @@ func (self *VoiceSettings) InputMode() VoiceInputModeType {
 
 func (self *VoiceSettings) SetPttKey(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_VoiceSettings_SetPttKey(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_VoiceSettings_SetPttKey(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *VoiceSettings) PttKey() string {
-	var res_out string
+	var res_out String
 	_Discord_VoiceSettings_PttKey(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *VoiceSettings) SetInputVolume(Value float32) {
@@ -5506,35 +4491,43 @@ func (self *DiscordClientGuildVoiceMember) UserId() uint64 {
 
 func (self *DiscordClientGuildVoiceMember) SetDisplayName(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_DiscordClientGuildVoiceMember_SetDisplayName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_DiscordClientGuildVoiceMember_SetDisplayName(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *DiscordClientGuildVoiceMember) DisplayName() string {
-	var res_out string
+	var res_out String
 	_Discord_DiscordClientGuildVoiceMember_DisplayName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *DiscordClientGuildVoiceMember) SetUsername(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_DiscordClientGuildVoiceMember_SetUsername(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_DiscordClientGuildVoiceMember_SetUsername(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *DiscordClientGuildVoiceMember) Username() string {
-	var res_out string
+	var res_out String
 	_Discord_DiscordClientGuildVoiceMember_Username(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *DiscordClientGuildVoiceMember) SetAvatarHash(Value string) {
 	c_Value := stringToDiscordString(Value)
 	_Discord_DiscordClientGuildVoiceMember_SetAvatarHash(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	runtime.KeepAlive(Value)
+	runtime.KeepAlive(&c_Value)
 }
 
 func (self *DiscordClientGuildVoiceMember) AvatarHash() (string, bool) {
-	var res_out string
+	var res_out String
 	res_c := _Discord_DiscordClientGuildVoiceMember_AvatarHash(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out, res_c != 0
+	var out_val string
+	if res_c != 0 {
+		out_val = discordStringToStringAndFree(&res_out)
+	}
+	return out_val, res_c != 0
 }
 
 func (self *DiscordClientGuildVoiceMember) SetMute(Value bool) {
@@ -5607,9 +4600,9 @@ func (self *DiscordClientGuildVoiceSnapshot) Clone(Arg0 *DiscordClientGuildVoice
 }
 
 func (self *DiscordClientGuildVoiceSnapshot) Members() []DiscordClientGuildVoiceMember {
-	var res_out []DiscordClientGuildVoiceMember
+	var res_out DiscordClientGuildVoiceMemberSpan
 	_Discord_DiscordClientGuildVoiceSnapshot_Members(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return DiscordClientGuildVoiceMemberSpanToSliceAndFree(res_out)
 }
 
 func (self *DiscordClientGuildVoiceSnapshot) SetChannel(Value *GuildChannel) {
@@ -5680,24 +4673,26 @@ func (self *ClientCreateOptions) Clone(Arg0 *ClientCreateOptions) {
 
 func (self *ClientCreateOptions) SetWebBase(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_ClientCreateOptions_SetWebBase(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_ClientCreateOptions_SetWebBase(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *ClientCreateOptions) WebBase() string {
-	var res_out string
+	var res_out String
 	_Discord_ClientCreateOptions_WebBase(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ClientCreateOptions) SetApiBase(Value string) {
 	c_Value := stringToDiscordString(Value)
-	_Discord_ClientCreateOptions_SetApiBase(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Value)))
+	_Discord_ClientCreateOptions_SetApiBase(uintptr(unsafe.Pointer(self)), c_Value)
+	runtime.KeepAlive(Value)
 }
 
 func (self *ClientCreateOptions) ApiBase() string {
-	var res_out string
+	var res_out String
 	_Discord_ClientCreateOptions_ApiBase(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *ClientCreateOptions) SetExperimentalAudioSystem(Value AudioSystem) {
@@ -5739,7 +4734,9 @@ func (self *Client) Init() {
 func (self *Client) InitWithBases(ApiBase string, WebBase string) {
 	c_ApiBase := stringToDiscordString(ApiBase)
 	c_WebBase := stringToDiscordString(WebBase)
-	_Discord_Client_InitWithBases(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_ApiBase)), uintptr(unsafe.Pointer(&c_WebBase)))
+	_Discord_Client_InitWithBases(uintptr(unsafe.Pointer(self)), c_ApiBase, c_WebBase)
+	runtime.KeepAlive(ApiBase)
+	runtime.KeepAlive(WebBase)
 }
 
 func (self *Client) InitWithOptions(Options *ClientCreateOptions) {
@@ -5751,9 +4748,9 @@ func (self *Client) Drop() {
 }
 
 func ClientErrorToString(Type ClientError) string {
-	var res_out string
+	var res_out String
 	_Discord_Client_ErrorToString(ClientError(Type), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *Client) GetApplicationId() uint64 {
@@ -5768,39 +4765,59 @@ func (self *Client) GetCurrentUser() UserHandle {
 }
 
 func ClientGetDefaultAudioDeviceId() string {
-	var res_out string
+	var res_out String
 	_Discord_Client_GetDefaultAudioDeviceId(uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func ClientGetDefaultCommunicationScopes() string {
-	var res_out string
+	var res_out String
 	_Discord_Client_GetDefaultCommunicationScopes(uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func ClientGetDefaultPresenceScopes() string {
-	var res_out string
+	var res_out String
 	_Discord_Client_GetDefaultPresenceScopes(uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *Client) GetDiscordClientGuildVoiceChannel(ChannelId uint64, Callback ClientGetDiscordClientGuildVoiceChannelCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_GetDiscordClientGuildVoiceChannelCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_GetDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientGetDiscordClientGuildVoiceChannelCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_GetDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) GetDiscordClientGuildVoiceChannels(GuildId uint64, Callback ClientGetDiscordClientGuildVoiceChannelsCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_GetDiscordClientGuildVoiceChannelsCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_GetDiscordClientGuildVoiceChannels(uintptr(unsafe.Pointer(self)), uint64(GuildId), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientGetDiscordClientGuildVoiceChannelsCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_GetDiscordClientGuildVoiceChannels(uintptr(unsafe.Pointer(self)), uint64(GuildId), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func ClientGetVersionHash() string {
-	var res_out string
+	var res_out String
 	_Discord_Client_GetVersionHash(uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func ClientGetVersionMajor() int32 {
@@ -5823,63 +4840,163 @@ func (self *Client) JoinDiscordClientGuildVoiceChannel(ChannelId uint64, Force b
 	if Force {
 		b_Force = 1
 	}
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceResultCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_JoinDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), b_Force, cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientDiscordClientGuildVoiceResultCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_JoinDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), b_Force, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) LeaveDiscordClientGuildVoiceChannel(ChannelId uint64, Callback ClientDiscordClientGuildVoiceResultCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceResultCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_LeaveDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientDiscordClientGuildVoiceResultCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_LeaveDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) SetDiscordClientGuildVoiceChannelErrorCallback(Cb ClientDiscordClientGuildVoiceChannelErrorCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceChannelErrorCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetDiscordClientGuildVoiceChannelErrorCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientDiscordClientGuildVoiceChannelErrorCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetDiscordClientGuildVoiceChannelErrorCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetDiscordClientGuildVoiceMemberAddedCallback(Cb ClientDiscordClientGuildVoiceMemberAddedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceMemberAddedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetDiscordClientGuildVoiceMemberAddedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientDiscordClientGuildVoiceMemberAddedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetDiscordClientGuildVoiceMemberAddedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetDiscordClientGuildVoiceMemberRemovedCallback(Cb ClientDiscordClientGuildVoiceMemberRemovedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceMemberRemovedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetDiscordClientGuildVoiceMemberRemovedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientDiscordClientGuildVoiceMemberRemovedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetDiscordClientGuildVoiceMemberRemovedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetDiscordClientGuildVoiceMemberUpdatedCallback(Cb ClientDiscordClientGuildVoiceMemberUpdatedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceMemberUpdatedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetDiscordClientGuildVoiceMemberUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientDiscordClientGuildVoiceMemberUpdatedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetDiscordClientGuildVoiceMemberUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetDiscordClientGuildVoiceSpeakingStartedCallback(Cb ClientDiscordClientGuildVoiceSpeakingStartedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceSpeakingStartedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetDiscordClientGuildVoiceSpeakingStartedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientDiscordClientGuildVoiceSpeakingStartedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetDiscordClientGuildVoiceSpeakingStartedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetDiscordClientGuildVoiceSpeakingStoppedCallback(Cb ClientDiscordClientGuildVoiceSpeakingStoppedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceSpeakingStoppedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetDiscordClientGuildVoiceSpeakingStoppedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientDiscordClientGuildVoiceSpeakingStoppedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetDiscordClientGuildVoiceSpeakingStoppedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetDiscordClientVoiceChannelSelectedCallback(Cb ClientDiscordClientVoiceChannelSelectedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientVoiceChannelSelectedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetDiscordClientVoiceChannelSelectedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientDiscordClientVoiceChannelSelectedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetDiscordClientVoiceChannelSelectedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetDiscordClientVoiceConnectionStatusChangedCallback(Cb ClientDiscordClientVoiceConnectionStatusChangedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_DiscordClientVoiceConnectionStatusChangedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetDiscordClientVoiceConnectionStatusChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientDiscordClientVoiceConnectionStatusChangedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetDiscordClientVoiceConnectionStatusChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetHttpRequestTimeout(HttpTimeoutInMilliseconds int32) {
@@ -5887,21 +5004,31 @@ func (self *Client) SetHttpRequestTimeout(HttpTimeoutInMilliseconds int32) {
 }
 
 func ClientStatusToString(Type ClientStatus) string {
-	var res_out string
+	var res_out String
 	_Discord_Client_StatusToString(ClientStatus(Type), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *Client) SubscribeDiscordClientGuildVoiceChannel(ChannelId uint64, Callback ClientDiscordClientGuildVoiceResultCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_DiscordClientGuildVoiceResultCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_SubscribeDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientDiscordClientGuildVoiceResultCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_SubscribeDiscordClientGuildVoiceChannel(uintptr(unsafe.Pointer(self)), uint64(ChannelId), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func ClientThreadToString(Type ClientThread) string {
-	var res_out string
+	var res_out String
 	_Discord_Client_ThreadToString(ClientThread(Type), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return discordStringToStringAndFree(&res_out)
 }
 
 func (self *Client) UnsubscribeDiscordClientGuildVoiceChannel(ChannelId uint64) {
@@ -5909,15 +5036,35 @@ func (self *Client) UnsubscribeDiscordClientGuildVoiceChannel(ChannelId uint64) 
 }
 
 func (self *Client) EndCall(ChannelId uint64, Callback ClientEndCallCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_EndCallCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_EndCall(uintptr(unsafe.Pointer(self)), uint64(ChannelId), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientEndCallCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_EndCall(uintptr(unsafe.Pointer(self)), uint64(ChannelId), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) EndCalls(Callback ClientEndCallsCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_EndCallsCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_EndCalls(uintptr(unsafe.Pointer(self)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientEndCallsCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_EndCalls(uintptr(unsafe.Pointer(self)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) GetCall(ChannelId uint64) (Call, bool) {
@@ -5927,27 +5074,57 @@ func (self *Client) GetCall(ChannelId uint64) (Call, bool) {
 }
 
 func (self *Client) GetCalls() []Call {
-	var res_out []Call
+	var res_out CallSpan
 	_Discord_Client_GetCalls(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return CallSpanToSliceAndFree(res_out)
 }
 
 func (self *Client) GetCurrentInputDevice(Cb ClientGetCurrentInputDeviceCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_GetCurrentInputDeviceCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_GetCurrentInputDevice(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientGetCurrentInputDeviceCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_GetCurrentInputDevice(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) GetCurrentOutputDevice(Cb ClientGetCurrentOutputDeviceCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_GetCurrentOutputDeviceCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_GetCurrentOutputDevice(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientGetCurrentOutputDeviceCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_GetCurrentOutputDevice(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) GetInputDevices(Cb ClientGetInputDevicesCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_GetInputDevicesCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_GetInputDevices(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientGetInputDevicesCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_GetInputDevices(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) GetInputVolume() float32 {
@@ -5956,9 +5133,19 @@ func (self *Client) GetInputVolume() float32 {
 }
 
 func (self *Client) GetOutputDevices(Cb ClientGetOutputDevicesCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_GetOutputDevicesCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_GetOutputDevices(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientGetOutputDevicesCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_GetOutputDevices(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) GetOutputVolume() float32 {
@@ -5977,9 +5164,19 @@ func (self *Client) GetSelfMuteAll() bool {
 }
 
 func (self *Client) GetVoiceSettings(Cb ClientGetVoiceSettingsCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_GetVoiceSettingsCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_GetVoiceSettings(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientGetVoiceSettingsCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_GetVoiceSettings(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetAecDump(On bool) {
@@ -5999,9 +5196,19 @@ func (self *Client) SetAutomaticGainControl(On bool) {
 }
 
 func (self *Client) SetDeviceChangeCallback(Callback ClientDeviceChangeCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_DeviceChangeCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_SetDeviceChangeCallback(uintptr(unsafe.Pointer(self)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientDeviceChangeCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_SetDeviceChangeCallback(uintptr(unsafe.Pointer(self)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) SetEchoCancellation(On bool) {
@@ -6022,9 +5229,20 @@ func (self *Client) SetEngineManagedAudioSession(IsEngineManaged bool) {
 
 func (self *Client) SetInputDevice(DeviceId string, Cb ClientSetInputDeviceCallback) {
 	c_DeviceId := stringToDiscordString(DeviceId)
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_SetInputDeviceCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetInputDevice(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_DeviceId)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientSetInputDeviceCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetInputDevice(uintptr(unsafe.Pointer(self)), c_DeviceId, cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
+	runtime.KeepAlive(DeviceId)
 }
 
 func (self *Client) SetInputVolume(InputVolume float32) {
@@ -6032,9 +5250,19 @@ func (self *Client) SetInputVolume(InputVolume float32) {
 }
 
 func (self *Client) SetNoAudioInputCallback(Callback ClientNoAudioInputCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_NoAudioInputCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_SetNoAudioInputCallback(uintptr(unsafe.Pointer(self)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientNoAudioInputCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_SetNoAudioInputCallback(uintptr(unsafe.Pointer(self)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) SetNoAudioInputThreshold(DBFSThreshold float32) {
@@ -6071,9 +5299,20 @@ func (self *Client) SetOpusHardwareCoding(Encode bool, Decode bool) {
 
 func (self *Client) SetOutputDevice(DeviceId string, Cb ClientSetOutputDeviceCallback) {
 	c_DeviceId := stringToDiscordString(DeviceId)
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_SetOutputDeviceCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetOutputDevice(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_DeviceId)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientSetOutputDeviceCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetOutputDevice(uintptr(unsafe.Pointer(self)), c_DeviceId, cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
+	runtime.KeepAlive(DeviceId)
 }
 
 func (self *Client) SetOutputVolume(OutputVolume float32) {
@@ -6110,15 +5349,35 @@ func (self *Client) SetThreadPriority(Thread ClientThread, Priority int32) {
 }
 
 func (self *Client) SetVoiceParticipantChangedCallback(Cb ClientVoiceParticipantChangedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_VoiceParticipantChangedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetVoiceParticipantChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientVoiceParticipantChangedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetVoiceParticipantChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetVoiceSettingsUpdatedCallback(Callback ClientVoiceSettingsUpdatedCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_VoiceSettingsUpdatedCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_SetVoiceSettingsUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientVoiceSettingsUpdatedCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_SetVoiceSettingsUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) ShowAudioRoutePicker() bool {
@@ -6134,11 +5393,31 @@ func (self *Client) StartCall(ChannelId uint64) (Call, bool) {
 
 func (self *Client) StartCallWithAudioCallbacks(LobbyId uint64, ReceivedCb ClientUserAudioReceivedCallback, CapturedCb ClientUserAudioCapturedCallback) (Call, bool) {
 	var res_out Call
-	cb_ReceivedCb := purego.NewCallback(gateway_Discord_Client_UserAudioReceivedCallback)
-	ptr_receivedCb__userData := registerCallback(ReceivedCb)
-	cb_CapturedCb := purego.NewCallback(gateway_Discord_Client_UserAudioCapturedCallback)
-	ptr_capturedCb__userData := registerCallback(ReceivedCb)
-	res_c := _Discord_Client_StartCallWithAudioCallbacks(uintptr(unsafe.Pointer(self)), uint64(LobbyId), cb_ReceivedCb, 0, uintptr(ptr_receivedCb__userData), cb_CapturedCb, 0, uintptr(ptr_capturedCb__userData), uintptr(unsafe.Pointer(&res_out)))
+	var cb_ReceivedCb uintptr
+	if ReceivedCb != nil {
+		cb_ReceivedCb = getGatewayDiscordClientUserAudioReceivedCallback()
+	}
+	var free_receivedCb__userDataFree uintptr
+	if ReceivedCb != nil {
+		free_receivedCb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_receivedCb__userData unsafe.Pointer
+	if ReceivedCb != nil {
+		ptr_receivedCb__userData = registerCallback(ReceivedCb)
+	}
+	var cb_CapturedCb uintptr
+	if CapturedCb != nil {
+		cb_CapturedCb = getGatewayDiscordClientUserAudioCapturedCallback()
+	}
+	var free_capturedCb__userDataFree uintptr
+	if CapturedCb != nil {
+		free_capturedCb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_capturedCb__userData unsafe.Pointer
+	if CapturedCb != nil {
+		ptr_capturedCb__userData = registerCallback(CapturedCb)
+	}
+	res_c := _Discord_Client_StartCallWithAudioCallbacks(uintptr(unsafe.Pointer(self)), uint64(LobbyId), cb_ReceivedCb, free_receivedCb__userDataFree, uintptr(ptr_receivedCb__userData), cb_CapturedCb, free_capturedCb__userDataFree, uintptr(ptr_capturedCb__userData), uintptr(unsafe.Pointer(&res_out)))
 	return res_out, res_c != 0
 }
 
@@ -6151,9 +5430,19 @@ func (self *Client) AbortGetTokenFromDevice() {
 }
 
 func (self *Client) Authorize(Args *AuthorizationArgs, Callback ClientAuthorizationCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_AuthorizationCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_Authorize(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Args)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientAuthorizationCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_Authorize(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Args)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) CloseAuthorizeDeviceScreen() {
@@ -6168,45 +5457,112 @@ func (self *Client) CreateAuthorizationCodeVerifier() AuthorizationCodeVerifier 
 
 func (self *Client) ExchangeChildToken(ParentApplicationToken string, ChildApplicationId uint64, Callback ClientExchangeChildTokenCallback) {
 	c_ParentApplicationToken := stringToDiscordString(ParentApplicationToken)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_ExchangeChildTokenCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_ExchangeChildToken(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_ParentApplicationToken)), uint64(ChildApplicationId), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientExchangeChildTokenCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_ExchangeChildToken(uintptr(unsafe.Pointer(self)), c_ParentApplicationToken, uint64(ChildApplicationId), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(ParentApplicationToken)
 }
 
 func (self *Client) FetchCurrentUser(TokenType AuthorizationTokenType, Token string, Callback ClientFetchCurrentUserCallback) {
 	c_Token := stringToDiscordString(Token)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_FetchCurrentUserCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_FetchCurrentUser(uintptr(unsafe.Pointer(self)), AuthorizationTokenType(TokenType), uintptr(unsafe.Pointer(&c_Token)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientFetchCurrentUserCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_FetchCurrentUser(uintptr(unsafe.Pointer(self)), AuthorizationTokenType(TokenType), c_Token, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(Token)
 }
 
 func (self *Client) GetProvisionalToken(ApplicationId uint64, ExternalAuthType AuthenticationExternalAuthType, ExternalAuthToken string, Callback ClientTokenExchangeCallback) {
 	c_ExternalAuthToken := stringToDiscordString(ExternalAuthToken)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_TokenExchangeCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_GetProvisionalToken(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), AuthenticationExternalAuthType(ExternalAuthType), uintptr(unsafe.Pointer(&c_ExternalAuthToken)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientTokenExchangeCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_GetProvisionalToken(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), AuthenticationExternalAuthType(ExternalAuthType), c_ExternalAuthToken, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(ExternalAuthToken)
 }
 
 func (self *Client) GetToken(ApplicationId uint64, Code string, CodeVerifier string, RedirectUri string, Callback ClientTokenExchangeCallback) {
 	c_Code := stringToDiscordString(Code)
 	c_CodeVerifier := stringToDiscordString(CodeVerifier)
 	c_RedirectUri := stringToDiscordString(RedirectUri)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_TokenExchangeCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_GetToken(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), uintptr(unsafe.Pointer(&c_Code)), uintptr(unsafe.Pointer(&c_CodeVerifier)), uintptr(unsafe.Pointer(&c_RedirectUri)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientTokenExchangeCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_GetToken(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), c_Code, c_CodeVerifier, c_RedirectUri, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(Code)
+	runtime.KeepAlive(CodeVerifier)
+	runtime.KeepAlive(RedirectUri)
 }
 
 func (self *Client) GetTokenFromDevice(Args *DeviceAuthorizationArgs, Callback ClientTokenExchangeCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_TokenExchangeCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_GetTokenFromDevice(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Args)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientTokenExchangeCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_GetTokenFromDevice(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Args)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) GetTokenFromDeviceProvisionalMerge(Args *DeviceAuthorizationArgs, ExternalAuthType AuthenticationExternalAuthType, ExternalAuthToken string, Callback ClientTokenExchangeCallback) {
 	c_ExternalAuthToken := stringToDiscordString(ExternalAuthToken)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_TokenExchangeCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_GetTokenFromDeviceProvisionalMerge(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Args)), AuthenticationExternalAuthType(ExternalAuthType), uintptr(unsafe.Pointer(&c_ExternalAuthToken)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientTokenExchangeCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_GetTokenFromDeviceProvisionalMerge(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Args)), AuthenticationExternalAuthType(ExternalAuthType), c_ExternalAuthToken, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(ExternalAuthToken)
 }
 
 func (self *Client) GetTokenFromProvisionalMerge(ApplicationId uint64, Code string, CodeVerifier string, RedirectUri string, ExternalAuthType AuthenticationExternalAuthType, ExternalAuthToken string, Callback ClientTokenExchangeCallback) {
@@ -6214,9 +5570,23 @@ func (self *Client) GetTokenFromProvisionalMerge(ApplicationId uint64, Code stri
 	c_CodeVerifier := stringToDiscordString(CodeVerifier)
 	c_RedirectUri := stringToDiscordString(RedirectUri)
 	c_ExternalAuthToken := stringToDiscordString(ExternalAuthToken)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_TokenExchangeCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_GetTokenFromProvisionalMerge(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), uintptr(unsafe.Pointer(&c_Code)), uintptr(unsafe.Pointer(&c_CodeVerifier)), uintptr(unsafe.Pointer(&c_RedirectUri)), AuthenticationExternalAuthType(ExternalAuthType), uintptr(unsafe.Pointer(&c_ExternalAuthToken)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientTokenExchangeCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_GetTokenFromProvisionalMerge(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), c_Code, c_CodeVerifier, c_RedirectUri, AuthenticationExternalAuthType(ExternalAuthType), c_ExternalAuthToken, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(Code)
+	runtime.KeepAlive(CodeVerifier)
+	runtime.KeepAlive(RedirectUri)
+	runtime.KeepAlive(ExternalAuthToken)
 }
 
 func (self *Client) IsAuthenticated() bool {
@@ -6226,7 +5596,8 @@ func (self *Client) IsAuthenticated() bool {
 
 func (self *Client) OpenAuthorizeDeviceScreen(ClientId uint64, UserCode string) {
 	c_UserCode := stringToDiscordString(UserCode)
-	_Discord_Client_OpenAuthorizeDeviceScreen(uintptr(unsafe.Pointer(self)), uint64(ClientId), uintptr(unsafe.Pointer(&c_UserCode)))
+	_Discord_Client_OpenAuthorizeDeviceScreen(uintptr(unsafe.Pointer(self)), uint64(ClientId), c_UserCode)
+	runtime.KeepAlive(UserCode)
 }
 
 func (self *Client) ProvisionalUserMergeCompleted(Success bool) {
@@ -6239,15 +5610,36 @@ func (self *Client) ProvisionalUserMergeCompleted(Success bool) {
 
 func (self *Client) RefreshToken(ApplicationId uint64, RefreshToken string, Callback ClientTokenExchangeCallback) {
 	c_RefreshToken := stringToDiscordString(RefreshToken)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_TokenExchangeCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_RefreshToken(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), uintptr(unsafe.Pointer(&c_RefreshToken)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientTokenExchangeCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_RefreshToken(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), c_RefreshToken, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(RefreshToken)
 }
 
 func (self *Client) RegisterAuthorizeRequestCallback(Callback ClientAuthorizeRequestCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_AuthorizeRequestCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_RegisterAuthorizeRequestCallback(uintptr(unsafe.Pointer(self)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientAuthorizeRequestCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_RegisterAuthorizeRequestCallback(uintptr(unsafe.Pointer(self)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) RemoveAuthorizeRequestCallback() {
@@ -6256,15 +5648,36 @@ func (self *Client) RemoveAuthorizeRequestCallback() {
 
 func (self *Client) RevokeToken(ApplicationId uint64, Token string, Callback ClientRevokeTokenCallback) {
 	c_Token := stringToDiscordString(Token)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_RevokeTokenCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_RevokeToken(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), uintptr(unsafe.Pointer(&c_Token)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientRevokeTokenCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_RevokeToken(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), c_Token, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(Token)
 }
 
 func (self *Client) SetAuthorizeDeviceScreenClosedCallback(Cb ClientAuthorizeDeviceScreenClosedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_AuthorizeDeviceScreenClosedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetAuthorizeDeviceScreenClosedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientAuthorizeDeviceScreenClosedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetAuthorizeDeviceScreenClosedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetGameWindowPid(Pid int32) {
@@ -6272,30 +5685,73 @@ func (self *Client) SetGameWindowPid(Pid int32) {
 }
 
 func (self *Client) SetTokenExpirationCallback(Callback ClientTokenExpirationCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_TokenExpirationCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_SetTokenExpirationCallback(uintptr(unsafe.Pointer(self)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientTokenExpirationCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_SetTokenExpirationCallback(uintptr(unsafe.Pointer(self)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) UnmergeIntoProvisionalAccount(ApplicationId uint64, ExternalAuthType AuthenticationExternalAuthType, ExternalAuthToken string, Callback ClientUnmergeIntoProvisionalAccountCallback) {
 	c_ExternalAuthToken := stringToDiscordString(ExternalAuthToken)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_UnmergeIntoProvisionalAccountCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_UnmergeIntoProvisionalAccount(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), AuthenticationExternalAuthType(ExternalAuthType), uintptr(unsafe.Pointer(&c_ExternalAuthToken)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientUnmergeIntoProvisionalAccountCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_UnmergeIntoProvisionalAccount(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), AuthenticationExternalAuthType(ExternalAuthType), c_ExternalAuthToken, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(ExternalAuthToken)
 }
 
 func (self *Client) UpdateProvisionalAccountDisplayName(Name string, Callback ClientUpdateProvisionalAccountDisplayNameCallback) {
 	c_Name := stringToDiscordString(Name)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_UpdateProvisionalAccountDisplayNameCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_UpdateProvisionalAccountDisplayName(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Name)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientUpdateProvisionalAccountDisplayNameCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_UpdateProvisionalAccountDisplayName(uintptr(unsafe.Pointer(self)), c_Name, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(Name)
 }
 
 func (self *Client) UpdateToken(TokenType AuthorizationTokenType, Token string, Callback ClientUpdateTokenCallback) {
 	c_Token := stringToDiscordString(Token)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_UpdateTokenCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_UpdateToken(uintptr(unsafe.Pointer(self)), AuthorizationTokenType(TokenType), uintptr(unsafe.Pointer(&c_Token)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientUpdateTokenCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_UpdateToken(uintptr(unsafe.Pointer(self)), AuthorizationTokenType(TokenType), c_Token, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(Token)
 }
 
 func (self *Client) CanOpenMessageInDiscord(MessageId uint64) bool {
@@ -6304,16 +5760,37 @@ func (self *Client) CanOpenMessageInDiscord(MessageId uint64) bool {
 }
 
 func (self *Client) DeleteUserMessage(RecipientId uint64, MessageId uint64, Cb ClientDeleteUserMessageCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_DeleteUserMessageCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_DeleteUserMessage(uintptr(unsafe.Pointer(self)), uint64(RecipientId), uint64(MessageId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientDeleteUserMessageCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_DeleteUserMessage(uintptr(unsafe.Pointer(self)), uint64(RecipientId), uint64(MessageId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) EditUserMessage(RecipientId uint64, MessageId uint64, Content string, Cb ClientEditUserMessageCallback) {
 	c_Content := stringToDiscordString(Content)
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_EditUserMessageCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_EditUserMessage(uintptr(unsafe.Pointer(self)), uint64(RecipientId), uint64(MessageId), uintptr(unsafe.Pointer(&c_Content)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientEditUserMessageCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_EditUserMessage(uintptr(unsafe.Pointer(self)), uint64(RecipientId), uint64(MessageId), c_Content, cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
+	runtime.KeepAlive(Content)
 }
 
 func (self *Client) GetChannelHandle(ChannelId uint64) (ChannelHandle, bool) {
@@ -6323,9 +5800,19 @@ func (self *Client) GetChannelHandle(ChannelId uint64) (ChannelHandle, bool) {
 }
 
 func (self *Client) GetLobbyMessagesWithLimit(LobbyId uint64, Limit int32, Cb ClientGetLobbyMessagesCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_GetLobbyMessagesCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_GetLobbyMessagesWithLimit(uintptr(unsafe.Pointer(self)), uint64(LobbyId), int32(Limit), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientGetLobbyMessagesCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_GetLobbyMessagesWithLimit(uintptr(unsafe.Pointer(self)), uint64(LobbyId), int32(Limit), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) GetMessageHandle(MessageId uint64) (MessageHandle, bool) {
@@ -6335,69 +5822,185 @@ func (self *Client) GetMessageHandle(MessageId uint64) (MessageHandle, bool) {
 }
 
 func (self *Client) GetUserMessageSummaries(Cb ClientUserMessageSummariesCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UserMessageSummariesCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_GetUserMessageSummaries(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUserMessageSummariesCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_GetUserMessageSummaries(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) GetUserMessagesWithLimit(RecipientId uint64, Limit int32, Cb ClientUserMessagesWithLimitCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UserMessagesWithLimitCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_GetUserMessagesWithLimit(uintptr(unsafe.Pointer(self)), uint64(RecipientId), int32(Limit), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUserMessagesWithLimitCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_GetUserMessagesWithLimit(uintptr(unsafe.Pointer(self)), uint64(RecipientId), int32(Limit), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) OpenMessageInDiscord(MessageId uint64, ProvisionalUserMergeRequiredCallback ClientProvisionalUserMergeRequiredCallback, Callback ClientOpenMessageInDiscordCallback) {
-	cb_ProvisionalUserMergeRequiredCallback := purego.NewCallback(gateway_Discord_Client_ProvisionalUserMergeRequiredCallback)
-	ptr_provisionalUserMergeRequiredCallback__userData := registerCallback(ProvisionalUserMergeRequiredCallback)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_OpenMessageInDiscordCallback)
-	ptr_callback__userData := registerCallback(ProvisionalUserMergeRequiredCallback)
-	_Discord_Client_OpenMessageInDiscord(uintptr(unsafe.Pointer(self)), uint64(MessageId), cb_ProvisionalUserMergeRequiredCallback, 0, uintptr(ptr_provisionalUserMergeRequiredCallback__userData), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_ProvisionalUserMergeRequiredCallback uintptr
+	if ProvisionalUserMergeRequiredCallback != nil {
+		cb_ProvisionalUserMergeRequiredCallback = getGatewayDiscordClientProvisionalUserMergeRequiredCallback()
+	}
+	var free_provisionalUserMergeRequiredCallback__userDataFree uintptr
+	if ProvisionalUserMergeRequiredCallback != nil {
+		free_provisionalUserMergeRequiredCallback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_provisionalUserMergeRequiredCallback__userData unsafe.Pointer
+	if ProvisionalUserMergeRequiredCallback != nil {
+		ptr_provisionalUserMergeRequiredCallback__userData = registerCallback(ProvisionalUserMergeRequiredCallback)
+	}
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientOpenMessageInDiscordCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_OpenMessageInDiscord(uintptr(unsafe.Pointer(self)), uint64(MessageId), cb_ProvisionalUserMergeRequiredCallback, free_provisionalUserMergeRequiredCallback__userDataFree, uintptr(ptr_provisionalUserMergeRequiredCallback__userData), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) SendLobbyMessage(LobbyId uint64, Content string, Cb ClientSendUserMessageCallback) {
 	c_Content := stringToDiscordString(Content)
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_SendUserMessageCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SendLobbyMessage(uintptr(unsafe.Pointer(self)), uint64(LobbyId), uintptr(unsafe.Pointer(&c_Content)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientSendUserMessageCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SendLobbyMessage(uintptr(unsafe.Pointer(self)), uint64(LobbyId), c_Content, cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
+	runtime.KeepAlive(Content)
 }
 
 func (self *Client) SendLobbyMessageWithMetadata(LobbyId uint64, Content string, Metadata Properties, Cb ClientSendUserMessageCallback) {
 	c_Content := stringToDiscordString(Content)
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_SendUserMessageCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SendLobbyMessageWithMetadata(uintptr(unsafe.Pointer(self)), uint64(LobbyId), uintptr(unsafe.Pointer(&c_Content)), uintptr(unsafe.Pointer(&Metadata)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientSendUserMessageCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SendLobbyMessageWithMetadata(uintptr(unsafe.Pointer(self)), uint64(LobbyId), c_Content, Metadata, cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
+	runtime.KeepAlive(Content)
+	runtime.KeepAlive(&Metadata)
 }
 
 func (self *Client) SendUserMessage(RecipientId uint64, Content string, Cb ClientSendUserMessageCallback) {
 	c_Content := stringToDiscordString(Content)
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_SendUserMessageCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SendUserMessage(uintptr(unsafe.Pointer(self)), uint64(RecipientId), uintptr(unsafe.Pointer(&c_Content)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientSendUserMessageCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SendUserMessage(uintptr(unsafe.Pointer(self)), uint64(RecipientId), c_Content, cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
+	runtime.KeepAlive(Content)
 }
 
 func (self *Client) SendUserMessageWithMetadata(RecipientId uint64, Content string, Metadata Properties, Cb ClientSendUserMessageCallback) {
 	c_Content := stringToDiscordString(Content)
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_SendUserMessageCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SendUserMessageWithMetadata(uintptr(unsafe.Pointer(self)), uint64(RecipientId), uintptr(unsafe.Pointer(&c_Content)), uintptr(unsafe.Pointer(&Metadata)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientSendUserMessageCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SendUserMessageWithMetadata(uintptr(unsafe.Pointer(self)), uint64(RecipientId), c_Content, Metadata, cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
+	runtime.KeepAlive(Content)
+	runtime.KeepAlive(&Metadata)
 }
 
 func (self *Client) SetMessageCreatedCallback(Cb ClientMessageCreatedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_MessageCreatedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetMessageCreatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientMessageCreatedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetMessageCreatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetMessageDeletedCallback(Cb ClientMessageDeletedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_MessageDeletedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetMessageDeletedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientMessageDeletedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetMessageDeletedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetMessageUpdatedCallback(Cb ClientMessageUpdatedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_MessageUpdatedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetMessageUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientMessageUpdatedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetMessageUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetShowingChat(ShowingChat bool) {
@@ -6409,15 +6012,35 @@ func (self *Client) SetShowingChat(ShowingChat bool) {
 }
 
 func (self *Client) AddLogCallback(Callback ClientLogCallback, MinSeverity LoggingSeverity) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_LogCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_AddLogCallback(uintptr(unsafe.Pointer(self)), cb_Callback, 0, uintptr(ptr_callback__userData), LoggingSeverity(MinSeverity))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientLogCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_AddLogCallback(uintptr(unsafe.Pointer(self)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData), LoggingSeverity(MinSeverity))
 }
 
 func (self *Client) AddVoiceLogCallback(Callback ClientLogCallback, MinSeverity LoggingSeverity) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_LogCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_AddVoiceLogCallback(uintptr(unsafe.Pointer(self)), cb_Callback, 0, uintptr(ptr_callback__userData), LoggingSeverity(MinSeverity))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientLogCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_AddVoiceLogCallback(uintptr(unsafe.Pointer(self)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData), LoggingSeverity(MinSeverity))
 }
 
 func (self *Client) Connect() {
@@ -6434,9 +6057,19 @@ func (self *Client) GetStatus() ClientStatus {
 }
 
 func (self *Client) OpenConnectedGamesSettingsInDiscord(Callback ClientOpenConnectedGamesSettingsInDiscordCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_OpenConnectedGamesSettingsInDiscordCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_OpenConnectedGamesSettingsInDiscord(uintptr(unsafe.Pointer(self)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientOpenConnectedGamesSettingsInDiscordCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_OpenConnectedGamesSettingsInDiscord(uintptr(unsafe.Pointer(self)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) SetApplicationId(ApplicationId uint64) {
@@ -6445,39 +6078,85 @@ func (self *Client) SetApplicationId(ApplicationId uint64) {
 
 func (self *Client) SetLogDir(Path string, MinSeverity LoggingSeverity) bool {
 	c_Path := stringToDiscordString(Path)
-	res_c := _Discord_Client_SetLogDir(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Path)), LoggingSeverity(MinSeverity))
+	res_c := _Discord_Client_SetLogDir(uintptr(unsafe.Pointer(self)), c_Path, LoggingSeverity(MinSeverity))
+	runtime.KeepAlive(Path)
 	return res_c != 0
 }
 
 func (self *Client) SetStatusChangedCallback(Cb ClientOnStatusChanged) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_OnStatusChanged)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetStatusChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientOnStatusChanged()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetStatusChangedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetVoiceLogDir(Path string, MinSeverity LoggingSeverity) {
 	c_Path := stringToDiscordString(Path)
-	_Discord_Client_SetVoiceLogDir(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Path)), LoggingSeverity(MinSeverity))
+	_Discord_Client_SetVoiceLogDir(uintptr(unsafe.Pointer(self)), c_Path, LoggingSeverity(MinSeverity))
+	runtime.KeepAlive(Path)
 }
 
 func (self *Client) CreateOrJoinLobby(Secret string, Callback ClientCreateOrJoinLobbyCallback) {
 	c_Secret := stringToDiscordString(Secret)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_CreateOrJoinLobbyCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_CreateOrJoinLobby(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Secret)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientCreateOrJoinLobbyCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_CreateOrJoinLobby(uintptr(unsafe.Pointer(self)), c_Secret, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(Secret)
 }
 
 func (self *Client) CreateOrJoinLobbyWithMetadata(Secret string, LobbyMetadata Properties, MemberMetadata Properties, Callback ClientCreateOrJoinLobbyCallback) {
 	c_Secret := stringToDiscordString(Secret)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_CreateOrJoinLobbyCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_CreateOrJoinLobbyWithMetadata(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Secret)), uintptr(unsafe.Pointer(&LobbyMetadata)), uintptr(unsafe.Pointer(&MemberMetadata)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientCreateOrJoinLobbyCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_CreateOrJoinLobbyWithMetadata(uintptr(unsafe.Pointer(self)), c_Secret, LobbyMetadata, MemberMetadata, cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
+	runtime.KeepAlive(Secret)
+	runtime.KeepAlive(&LobbyMetadata)
+	runtime.KeepAlive(&MemberMetadata)
 }
 
 func (self *Client) GetGuildChannels(GuildId uint64, Cb ClientGetGuildChannelsCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_GetGuildChannelsCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_GetGuildChannels(uintptr(unsafe.Pointer(self)), uint64(GuildId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientGetGuildChannelsCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_GetGuildChannels(uintptr(unsafe.Pointer(self)), uint64(GuildId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) GetLobbyHandle(LobbyId uint64) (LobbyHandle, bool) {
@@ -6487,89 +6166,229 @@ func (self *Client) GetLobbyHandle(LobbyId uint64) (LobbyHandle, bool) {
 }
 
 func (self *Client) GetLobbyIds() []uint64 {
-	var res_out []uint64
+	var res_out UInt64Span
 	_Discord_Client_GetLobbyIds(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return UInt64SpanToSliceAndFree(res_out)
 }
 
 func (self *Client) GetUserGuilds(Cb ClientGetUserGuildsCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_GetUserGuildsCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_GetUserGuilds(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientGetUserGuildsCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_GetUserGuilds(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) JoinLinkedLobbyGuild(LobbyId uint64, ProvisionalUserMergeRequiredCallback ClientProvisionalUserMergeRequiredCallback, Callback ClientJoinLinkedLobbyGuildCallback) {
-	cb_ProvisionalUserMergeRequiredCallback := purego.NewCallback(gateway_Discord_Client_ProvisionalUserMergeRequiredCallback)
-	ptr_provisionalUserMergeRequiredCallback__userData := registerCallback(ProvisionalUserMergeRequiredCallback)
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_JoinLinkedLobbyGuildCallback)
-	ptr_callback__userData := registerCallback(ProvisionalUserMergeRequiredCallback)
-	_Discord_Client_JoinLinkedLobbyGuild(uintptr(unsafe.Pointer(self)), uint64(LobbyId), cb_ProvisionalUserMergeRequiredCallback, 0, uintptr(ptr_provisionalUserMergeRequiredCallback__userData), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_ProvisionalUserMergeRequiredCallback uintptr
+	if ProvisionalUserMergeRequiredCallback != nil {
+		cb_ProvisionalUserMergeRequiredCallback = getGatewayDiscordClientProvisionalUserMergeRequiredCallback()
+	}
+	var free_provisionalUserMergeRequiredCallback__userDataFree uintptr
+	if ProvisionalUserMergeRequiredCallback != nil {
+		free_provisionalUserMergeRequiredCallback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_provisionalUserMergeRequiredCallback__userData unsafe.Pointer
+	if ProvisionalUserMergeRequiredCallback != nil {
+		ptr_provisionalUserMergeRequiredCallback__userData = registerCallback(ProvisionalUserMergeRequiredCallback)
+	}
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientJoinLinkedLobbyGuildCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_JoinLinkedLobbyGuild(uintptr(unsafe.Pointer(self)), uint64(LobbyId), cb_ProvisionalUserMergeRequiredCallback, free_provisionalUserMergeRequiredCallback__userDataFree, uintptr(ptr_provisionalUserMergeRequiredCallback__userData), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) LeaveLobby(LobbyId uint64, Callback ClientLeaveLobbyCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_LeaveLobbyCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_LeaveLobby(uintptr(unsafe.Pointer(self)), uint64(LobbyId), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientLeaveLobbyCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_LeaveLobby(uintptr(unsafe.Pointer(self)), uint64(LobbyId), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) LinkChannelToLobby(LobbyId uint64, ChannelId uint64, Callback ClientLinkOrUnlinkChannelCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_LinkOrUnlinkChannelCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_LinkChannelToLobby(uintptr(unsafe.Pointer(self)), uint64(LobbyId), uint64(ChannelId), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientLinkOrUnlinkChannelCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_LinkChannelToLobby(uintptr(unsafe.Pointer(self)), uint64(LobbyId), uint64(ChannelId), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) SetLobbyCreatedCallback(Cb ClientLobbyCreatedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_LobbyCreatedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetLobbyCreatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientLobbyCreatedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetLobbyCreatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetLobbyDeletedCallback(Cb ClientLobbyDeletedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_LobbyDeletedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetLobbyDeletedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientLobbyDeletedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetLobbyDeletedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetLobbyMemberAddedCallback(Cb ClientLobbyMemberAddedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_LobbyMemberAddedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetLobbyMemberAddedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientLobbyMemberAddedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetLobbyMemberAddedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetLobbyMemberRemovedCallback(Cb ClientLobbyMemberRemovedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_LobbyMemberRemovedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetLobbyMemberRemovedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientLobbyMemberRemovedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetLobbyMemberRemovedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetLobbyMemberUpdatedCallback(Cb ClientLobbyMemberUpdatedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_LobbyMemberUpdatedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetLobbyMemberUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientLobbyMemberUpdatedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetLobbyMemberUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetLobbyUpdatedCallback(Cb ClientLobbyUpdatedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_LobbyUpdatedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetLobbyUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientLobbyUpdatedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetLobbyUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) UnlinkChannelFromLobby(LobbyId uint64, Callback ClientLinkOrUnlinkChannelCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_LinkOrUnlinkChannelCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_UnlinkChannelFromLobby(uintptr(unsafe.Pointer(self)), uint64(LobbyId), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientLinkOrUnlinkChannelCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_UnlinkChannelFromLobby(uintptr(unsafe.Pointer(self)), uint64(LobbyId), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) IsDiscordAppInstalled(Callback ClientIsDiscordAppInstalledCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_IsDiscordAppInstalledCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_IsDiscordAppInstalled(uintptr(unsafe.Pointer(self)), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientIsDiscordAppInstalledCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_IsDiscordAppInstalled(uintptr(unsafe.Pointer(self)), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) AcceptActivityInvite(Invite *ActivityInvite, Cb ClientAcceptActivityInviteCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_AcceptActivityInviteCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_AcceptActivityInvite(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Invite)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientAcceptActivityInviteCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_AcceptActivityInvite(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Invite)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) ClearRichPresence() {
@@ -6578,7 +6397,8 @@ func (self *Client) ClearRichPresence() {
 
 func (self *Client) RegisterLaunchCommand(ApplicationId uint64, Command string) bool {
 	c_Command := stringToDiscordString(Command)
-	res_c := _Discord_Client_RegisterLaunchCommand(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), uintptr(unsafe.Pointer(&c_Command)))
+	res_c := _Discord_Client_RegisterLaunchCommand(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), c_Command)
+	runtime.KeepAlive(Command)
 	return res_c != 0
 }
 
@@ -6589,87 +6409,228 @@ func (self *Client) RegisterLaunchSteamApplication(ApplicationId uint64, SteamAp
 
 func (self *Client) SendActivityInvite(UserId uint64, Content string, Cb ClientSendActivityInviteCallback) {
 	c_Content := stringToDiscordString(Content)
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_SendActivityInviteCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SendActivityInvite(uintptr(unsafe.Pointer(self)), uint64(UserId), uintptr(unsafe.Pointer(&c_Content)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientSendActivityInviteCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SendActivityInvite(uintptr(unsafe.Pointer(self)), uint64(UserId), c_Content, cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
+	runtime.KeepAlive(Content)
 }
 
 func (self *Client) SendActivityJoinRequest(UserId uint64, Cb ClientSendActivityInviteCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_SendActivityInviteCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SendActivityJoinRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientSendActivityInviteCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SendActivityJoinRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SendActivityJoinRequestReply(Invite *ActivityInvite, Cb ClientSendActivityInviteCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_SendActivityInviteCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SendActivityJoinRequestReply(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Invite)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientSendActivityInviteCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SendActivityJoinRequestReply(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Invite)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetActivityInviteCreatedCallback(Cb ClientActivityInviteCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_ActivityInviteCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetActivityInviteCreatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientActivityInviteCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetActivityInviteCreatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetActivityInviteUpdatedCallback(Cb ClientActivityInviteCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_ActivityInviteCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetActivityInviteUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientActivityInviteCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetActivityInviteUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetActivityJoinCallback(Cb ClientActivityJoinCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_ActivityJoinCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetActivityJoinCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientActivityJoinCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetActivityJoinCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetActivityJoinWithApplicationCallback(Cb ClientActivityJoinWithApplicationCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_ActivityJoinWithApplicationCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetActivityJoinWithApplicationCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientActivityJoinWithApplicationCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetActivityJoinWithApplicationCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetOnlineStatus(Status StatusType, Callback ClientUpdateStatusCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_UpdateStatusCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_SetOnlineStatus(uintptr(unsafe.Pointer(self)), StatusType(Status), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientUpdateStatusCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_SetOnlineStatus(uintptr(unsafe.Pointer(self)), StatusType(Status), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) UpdateRichPresence(Activity *Activity, Cb ClientUpdateRichPresenceCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRichPresenceCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_UpdateRichPresence(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Activity)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRichPresenceCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_UpdateRichPresence(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(Activity)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) AcceptDiscordFriendRequest(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_AcceptDiscordFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_AcceptDiscordFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) AcceptGameFriendRequest(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_AcceptGameFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_AcceptGameFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) BlockUser(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_BlockUser(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_BlockUser(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) CancelDiscordFriendRequest(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_CancelDiscordFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_CancelDiscordFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) CancelGameFriendRequest(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_CancelGameFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_CancelGameFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) GetRelationshipHandle(UserId uint64) RelationshipHandle {
@@ -6679,90 +6640,203 @@ func (self *Client) GetRelationshipHandle(UserId uint64) RelationshipHandle {
 }
 
 func (self *Client) GetRelationships() []RelationshipHandle {
-	var res_out []RelationshipHandle
+	var res_out RelationshipHandleSpan
 	_Discord_Client_GetRelationships(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return RelationshipHandleSpanToSliceAndFree(res_out)
 }
 
 func (self *Client) GetRelationshipsByGroup(GroupType RelationshipGroupType) []RelationshipHandle {
-	var res_out []RelationshipHandle
+	var res_out RelationshipHandleSpan
 	_Discord_Client_GetRelationshipsByGroup(uintptr(unsafe.Pointer(self)), RelationshipGroupType(GroupType), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return RelationshipHandleSpanToSliceAndFree(res_out)
 }
 
 func (self *Client) RejectDiscordFriendRequest(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_RejectDiscordFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_RejectDiscordFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) RejectGameFriendRequest(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_RejectGameFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_RejectGameFriendRequest(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) RemoveDiscordAndGameFriend(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_RemoveDiscordAndGameFriend(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_RemoveDiscordAndGameFriend(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) RemoveGameFriend(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_RemoveGameFriend(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_RemoveGameFriend(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SearchFriendsByUsername(SearchStr string) []UserHandle {
-	var res_out []UserHandle
+	var res_out UserHandleSpan
 	c_SearchStr := stringToDiscordString(SearchStr)
-	_Discord_Client_SearchFriendsByUsername(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_SearchStr)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	_Discord_Client_SearchFriendsByUsername(uintptr(unsafe.Pointer(self)), c_SearchStr, uintptr(unsafe.Pointer(&res_out)))
+	runtime.KeepAlive(SearchStr)
+	return UserHandleSpanToSliceAndFree(res_out)
 }
 
 func (self *Client) SendDiscordFriendRequest(Username string, Cb ClientSendFriendRequestCallback) {
 	c_Username := stringToDiscordString(Username)
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_SendFriendRequestCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SendDiscordFriendRequest(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Username)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientSendFriendRequestCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SendDiscordFriendRequest(uintptr(unsafe.Pointer(self)), c_Username, cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
+	runtime.KeepAlive(Username)
 }
 
 func (self *Client) SendDiscordFriendRequestById(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SendDiscordFriendRequestById(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SendDiscordFriendRequestById(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SendGameFriendRequest(Username string, Cb ClientSendFriendRequestCallback) {
 	c_Username := stringToDiscordString(Username)
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_SendFriendRequestCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SendGameFriendRequest(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&c_Username)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientSendFriendRequestCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SendGameFriendRequest(uintptr(unsafe.Pointer(self)), c_Username, cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
+	runtime.KeepAlive(Username)
 }
 
 func (self *Client) SendGameFriendRequestById(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SendGameFriendRequestById(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SendGameFriendRequestById(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetRelationshipCreatedCallback(Cb ClientRelationshipCreatedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_RelationshipCreatedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetRelationshipCreatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientRelationshipCreatedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetRelationshipCreatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetRelationshipDeletedCallback(Cb ClientRelationshipDeletedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_RelationshipDeletedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetRelationshipDeletedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientRelationshipDeletedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetRelationshipDeletedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) UnblockUser(UserId uint64, Cb ClientUpdateRelationshipCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UpdateRelationshipCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_UnblockUser(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUpdateRelationshipCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_UnblockUser(uintptr(unsafe.Pointer(self)), uint64(UserId), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) GetCurrentUserV2() (UserHandle, bool) {
@@ -6772,9 +6846,19 @@ func (self *Client) GetCurrentUserV2() (UserHandle, bool) {
 }
 
 func (self *Client) GetDiscordClientConnectedUser(ApplicationId uint64, Callback ClientGetDiscordClientConnectedUserCallback) {
-	cb_Callback := purego.NewCallback(gateway_Discord_Client_GetDiscordClientConnectedUserCallback)
-	ptr_callback__userData := registerCallback(Callback)
-	_Discord_Client_GetDiscordClientConnectedUser(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), cb_Callback, 0, uintptr(ptr_callback__userData))
+	var cb_Callback uintptr
+	if Callback != nil {
+		cb_Callback = getGatewayDiscordClientGetDiscordClientConnectedUserCallback()
+	}
+	var free_callback__userDataFree uintptr
+	if Callback != nil {
+		free_callback__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_callback__userData unsafe.Pointer
+	if Callback != nil {
+		ptr_callback__userData = registerCallback(Callback)
+	}
+	_Discord_Client_GetDiscordClientConnectedUser(uintptr(unsafe.Pointer(self)), uint64(ApplicationId), cb_Callback, free_callback__userDataFree, uintptr(ptr_callback__userData))
 }
 
 func (self *Client) GetUser(UserId uint64) (UserHandle, bool) {
@@ -6784,15 +6868,35 @@ func (self *Client) GetUser(UserId uint64) (UserHandle, bool) {
 }
 
 func (self *Client) SetRelationshipGroupsUpdatedCallback(Cb ClientRelationshipGroupsUpdatedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_RelationshipGroupsUpdatedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetRelationshipGroupsUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientRelationshipGroupsUpdatedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetRelationshipGroupsUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *Client) SetUserUpdatedCallback(Cb ClientUserUpdatedCallback) {
-	cb_Cb := purego.NewCallback(gateway_Discord_Client_UserUpdatedCallback)
-	ptr_cb__userData := registerCallback(Cb)
-	_Discord_Client_SetUserUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, 0, uintptr(ptr_cb__userData))
+	var cb_Cb uintptr
+	if Cb != nil {
+		cb_Cb = getGatewayDiscordClientUserUpdatedCallback()
+	}
+	var free_cb__userDataFree uintptr
+	if Cb != nil {
+		free_cb__userDataFree = getFreeUserDataCallbackPtr()
+	}
+	var ptr_cb__userData unsafe.Pointer
+	if Cb != nil {
+		ptr_cb__userData = registerCallback(Cb)
+	}
+	_Discord_Client_SetUserUpdatedCallback(uintptr(unsafe.Pointer(self)), cb_Cb, free_cb__userDataFree, uintptr(ptr_cb__userData))
 }
 
 func (self *CallInfoHandle) Drop() {
@@ -6809,9 +6913,9 @@ func (self *CallInfoHandle) ChannelId() uint64 {
 }
 
 func (self *CallInfoHandle) GetParticipants() []uint64 {
-	var res_out []uint64
+	var res_out UInt64Span
 	_Discord_CallInfoHandle_GetParticipants(uintptr(unsafe.Pointer(self)), uintptr(unsafe.Pointer(&res_out)))
-	return res_out
+	return UInt64SpanToSliceAndFree(res_out)
 }
 
 func (self *CallInfoHandle) GetVoiceStateHandle(UserId uint64) (VoiceStateHandle, bool) {

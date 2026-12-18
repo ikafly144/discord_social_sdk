@@ -5,10 +5,24 @@ package main
 #include <clang-c/Index.h>
 #include <stdlib.h>
 
-enum CXChildVisitResult visitCursor(CXCursor cursor, CXCursor parent, CXClientData client_data);
-enum CXChildVisitResult visitCursorEnum(CXCursor cursor, CXCursor parent, CXClientData client_data);
-enum CXChildVisitResult visitCursorStruct(CXCursor cursor, CXCursor parent, CXClientData client_data);
-enum CXChildVisitResult visitCallbackParams(CXCursor cursor, CXCursor parent, CXClientData client_data);
+int gen_getTranslationUnitCursor(CXTranslationUnit tu);
+int gen_cursorIsFromMainFile(int cid);
+int gen_cursorKind(int cid);
+char *gen_cursorSpelling(int cid);
+long long gen_cursorEnumValue(int cid);
+int gen_cursorNumArgs(int cid);
+int gen_cursorArg(int cid, int idx);
+int gen_cursorResultType(int cid);
+int gen_cursorType(int cid);
+int gen_cursorTypedefUnderlyingType(int cid);
+int gen_typeKind(int tid);
+int gen_typePointee(int tid);
+int gen_typeResult(int tid);
+int gen_typeNumArgs(int tid);
+int gen_typeArg(int tid, int idx);
+int gen_typeCanonical(int tid);
+char *gen_typeSpelling(int tid);
+void gen_visitChildren(int cid, int mode);
 */
 import "C"
 
@@ -19,6 +33,8 @@ import (
 	"log"
 	"maps"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime"
 	"slices"
 	"sort"
@@ -85,25 +101,25 @@ var currentStruct *Struct
 var currentParamNames []string
 
 //export goVisitCursor
-func goVisitCursor(cursor, parent *C.CXCursor) C.enum_CXChildVisitResult {
-	if C.clang_Location_isFromMainFile(C.clang_getCursorLocation(*cursor)) == 0 {
+func goVisitCursor(cursorID C.int) C.int {
+	if C.gen_cursorIsFromMainFile(cursorID) == 0 {
 		return C.CXChildVisit_Continue
 	}
 
-	kind := C.clang_getCursorKind(*cursor)
+	kind := C.gen_cursorKind(cursorID)
 	switch kind {
 	case C.CXCursor_EnumDecl:
-		currentGenerator.parseEnum(*cursor)
+		currentGenerator.parseEnum(cursorID)
 	case C.CXCursor_StructDecl:
-		currentGenerator.parseStruct(*cursor)
+		currentGenerator.parseStruct(cursorID)
 	case C.CXCursor_FunctionDecl:
-		currentGenerator.parseFunction(*cursor)
+		currentGenerator.parseFunction(cursorID)
 	case C.CXCursor_TypedefDecl:
-		underlying := C.clang_getTypedefDeclUnderlyingType(*cursor)
-		if underlying.kind == C.CXType_Pointer {
-			pointee := C.clang_getPointeeType(underlying)
-			if pointee.kind == C.CXType_FunctionProto {
-				currentGenerator.parseCallback(*cursor)
+		underlying := C.gen_cursorTypedefUnderlyingType(cursorID)
+		if C.gen_typeKind(underlying) == C.CXType_Pointer {
+			pointee := C.gen_typePointee(underlying)
+			if C.gen_typeKind(pointee) == C.CXType_FunctionProto {
+				currentGenerator.parseCallback(cursorID)
 			}
 		}
 	}
@@ -111,14 +127,12 @@ func goVisitCursor(cursor, parent *C.CXCursor) C.enum_CXChildVisitResult {
 	return C.CXChildVisit_Continue
 }
 
-func getString(cxstr C.CXString) string {
-	cstr := C.clang_getCString(cxstr)
+func takeCString(cstr *C.char) string {
 	if cstr == nil {
 		return ""
 	}
-	res := C.GoString(cstr)
-	C.clang_disposeString(cxstr)
-	return res
+	defer C.free(unsafe.Pointer(cstr))
+	return C.GoString(cstr)
 }
 
 func main() {
@@ -139,6 +153,15 @@ func main() {
 		C.CString("-xc"),
 		C.CString("-Dbool=_Bool"),
 	}
+	if out, err := exec.Command("clang", "-print-resource-dir").Output(); err == nil {
+		if resDir := strings.TrimSpace(string(out)); resDir != "" {
+			args = append(args,
+				C.CString("-resource-dir="+resDir),
+				C.CString("-isystem"),
+				C.CString(filepath.Join(resDir, "include")),
+			)
+		}
+	}
 	defer func() {
 		for _, arg := range args {
 			C.free(unsafe.Pointer(arg))
@@ -157,14 +180,14 @@ func main() {
 		callbacks: make(map[string]Callback),
 	}
 
-	cursor := C.clang_getTranslationUnitCursor(tu)
-	C.clang_visitChildren(cursor, C.CXCursorVisitor(C.visitCursor), nil)
+	cursorID := C.gen_getTranslationUnitCursor(tu)
+	C.gen_visitChildren(cursorID, 0)
 
 	currentGenerator.generate()
 }
 
-func (g *Generator) parseEnum(cursor C.CXCursor) {
-	name := getString(C.clang_getCursorSpelling(cursor))
+func (g *Generator) parseEnum(cursorID C.int) {
+	name := takeCString(C.gen_cursorSpelling(cursorID))
 	if name == "" {
 		return
 	}
@@ -174,32 +197,32 @@ func (g *Generator) parseEnum(cursor C.CXCursor) {
 	enum := Enum{Name: name}
 	currentEnum = &enum
 
-	C.clang_visitChildren(cursor, C.CXCursorVisitor(C.visitCursorEnum), nil)
+	C.gen_visitChildren(cursorID, 1)
 
 	g.enums[name] = enum
 	currentEnum = nil
 }
 
 //export goVisitCursorEnum
-func goVisitCursorEnum(c, p *C.CXCursor, clientData unsafe.Pointer) C.enum_CXChildVisitResult {
-	if C.clang_getCursorKind(*c) == C.CXCursor_EnumConstantDecl {
+func goVisitCursorEnum(cursorID C.int) C.int {
+	if C.gen_cursorKind(cursorID) == C.CXCursor_EnumConstantDecl {
 		currentEnum.Values = append(currentEnum.Values, EnumValue{
-			Name:  getString(C.clang_getCursorSpelling(*c)),
-			Value: int64(C.clang_getEnumConstantDeclValue(*c)),
+			Name:  takeCString(C.gen_cursorSpelling(cursorID)),
+			Value: int64(C.gen_cursorEnumValue(cursorID)),
 		})
 	}
 	return C.CXChildVisit_Continue
 }
 
-func (g *Generator) parseStruct(cursor C.CXCursor) {
-	name := getString(C.clang_getCursorSpelling(cursor))
+func (g *Generator) parseStruct(cursorID C.int) {
+	name := takeCString(C.gen_cursorSpelling(cursorID))
 	if name == "" {
 		return
 	}
 
 	s := Struct{Name: name}
 	currentStruct = &s
-	C.clang_visitChildren(cursor, C.CXCursorVisitor(C.visitCursorStruct), nil)
+	C.gen_visitChildren(cursorID, 2)
 
 	if len(s.Fields) == 1 && s.Fields[0].Name == "opaque" {
 		s.IsOpaque = true
@@ -216,27 +239,27 @@ func (g *Generator) parseStruct(cursor C.CXCursor) {
 }
 
 //export goVisitCursorStruct
-func goVisitCursorStruct(c, p *C.CXCursor, clientData unsafe.Pointer) C.enum_CXChildVisitResult {
-	if C.clang_getCursorKind(*c) == C.CXCursor_FieldDecl {
+func goVisitCursorStruct(cursorID C.int) C.int {
+	if C.gen_cursorKind(cursorID) == C.CXCursor_FieldDecl {
 		currentStruct.Fields = append(currentStruct.Fields, Field{
-			Name: getString(C.clang_getCursorSpelling(*c)),
-			Type: getString(C.clang_getTypeSpelling(C.clang_getCursorType(*c))),
+			Name: takeCString(C.gen_cursorSpelling(cursorID)),
+			Type: takeCString(C.gen_typeSpelling(C.gen_cursorType(cursorID))),
 		})
 	}
 	return C.CXChildVisit_Continue
 }
 
 //export goVisitCallbackParams
-func goVisitCallbackParams(c, p *C.CXCursor, clientData unsafe.Pointer) C.enum_CXChildVisitResult {
-	if C.clang_getCursorKind(*c) == C.CXCursor_ParmDecl {
-		currentParamNames = append(currentParamNames, getString(C.clang_getCursorSpelling(*c)))
+func goVisitCallbackParams(cursorID C.int) C.int {
+	if C.gen_cursorKind(cursorID) == C.CXCursor_ParmDecl {
+		currentParamNames = append(currentParamNames, takeCString(C.gen_cursorSpelling(cursorID)))
 	}
 	return C.CXChildVisit_Continue
 }
 
-func (g *Generator) parseFunction(cursor C.CXCursor) {
-	name := getString(C.clang_getCursorSpelling(cursor))
-	resType := C.clang_getCursorResultType(cursor)
+func (g *Generator) parseFunction(cursorID C.int) {
+	name := takeCString(C.gen_cursorSpelling(cursorID))
+	resType := C.gen_cursorResultType(cursorID)
 	retType, cRetType, retIsBool := mapCTypeToGo(resType)
 
 	f := Function{
@@ -246,17 +269,18 @@ func (g *Generator) parseFunction(cursor C.CXCursor) {
 		ReturnIsBool: retIsBool,
 	}
 
-	if resType.kind == C.CXType_Record || resType.kind == C.CXType_Typedef {
+	resKind := C.gen_typeKind(resType)
+	if resKind == C.CXType_Record || resKind == C.CXType_Typedef {
 		if retType == "Discord_String" || g.isKnownStruct(retType) {
 			f.ReturnsStruct = true
 		}
 	}
 
-	numArgs := int(C.clang_Cursor_getNumArguments(cursor))
+	numArgs := int(C.gen_cursorNumArgs(cursorID))
 	for i := 0; i < numArgs; i++ {
-		argCursor := C.clang_Cursor_getArgument(cursor, C.uint(i))
-		argName := getString(C.clang_getCursorSpelling(argCursor))
-		argType, cArgType, argIsBool := mapCTypeToGo(C.clang_getCursorType(argCursor))
+		argCursor := C.gen_cursorArg(cursorID, C.int(i))
+		argName := takeCString(C.gen_cursorSpelling(argCursor))
+		argType, cArgType, argIsBool := mapCTypeToGo(C.gen_cursorType(argCursor))
 
 		arg := Arg{
 			Name:   argName,
@@ -279,27 +303,27 @@ func (g *Generator) parseFunction(cursor C.CXCursor) {
 	g.functions = append(g.functions, f)
 }
 
-func (g *Generator) parseCallback(cursor C.CXCursor) {
-	name := getString(C.clang_getCursorSpelling(cursor))
-	underlying := C.clang_getTypedefDeclUnderlyingType(cursor)
-	proto := C.clang_getPointeeType(underlying)
+func (g *Generator) parseCallback(cursorID C.int) {
+	name := takeCString(C.gen_cursorSpelling(cursorID))
+	underlying := C.gen_cursorTypedefUnderlyingType(cursorID)
+	proto := C.gen_typePointee(underlying)
 
-	retGo, retC, _ := mapCTypeToGo(C.clang_getResultType(proto))
+	retGo, retC, _ := mapCTypeToGo(C.gen_typeResult(proto))
 	cb := Callback{
 		Name:        name,
 		ReturnType:  retGo,
 		CReturnType: retC,
 	}
 
-	numArgs := int(C.clang_getNumArgTypes(proto))
+	numArgs := int(C.gen_typeNumArgs(proto))
 	currentParamNames = nil
-	C.clang_visitChildren(cursor, C.CXCursorVisitor(C.visitCallbackParams), nil)
+	C.gen_visitChildren(cursorID, 3)
 	paramNames := currentParamNames
 	currentParamNames = nil
 
 	var sigParts []string
 	for i := 0; i < numArgs; i++ {
-		argType := C.clang_getArgType(proto, C.uint(i))
+		argType := C.gen_typeArg(proto, C.int(i))
 		goType, cType, isBool := mapCTypeToGo(argType)
 
 		argName := ""
@@ -388,9 +412,9 @@ func mapSimpleCTypeToGo(cType string) (string, bool) {
 	return "", false
 }
 
-func mapCTypeToGo(t C.CXType) (goType, cType string, isBool bool) {
-	kind := t.kind
-	spelling := getString(C.clang_getTypeSpelling(t))
+func mapCTypeToGo(typeID C.int) (goType, cType string, isBool bool) {
+	kind := C.gen_typeKind(typeID)
+	spelling := takeCString(C.gen_typeSpelling(typeID))
 	stripConst := func(s string) string {
 		s = strings.TrimPrefix(s, "const ")
 		s = strings.TrimSuffix(s, " const")
@@ -402,8 +426,8 @@ func mapCTypeToGo(t C.CXType) (goType, cType string, isBool bool) {
 			return "[]" + elem, cType, false
 		}
 	}
-	canonical := C.clang_getCanonicalType(t)
-	if cType == "bool" || cType == "_Bool" || canonical.kind == C.CXType_Bool {
+	canonical := C.gen_typeCanonical(typeID)
+	if cType == "bool" || cType == "_Bool" || C.gen_typeKind(canonical) == C.CXType_Bool {
 		return "bool", "bool", true
 	}
 	goType = cType
@@ -443,8 +467,8 @@ func mapCTypeToGo(t C.CXType) (goType, cType string, isBool bool) {
 	case C.CXType_Double:
 		return "float64", "double", false
 	case C.CXType_Pointer:
-		pointee := C.clang_getPointeeType(t)
-		if pointee.kind == C.CXType_Void {
+		pointee := C.gen_typePointee(typeID)
+		if C.gen_typeKind(pointee) == C.CXType_Void {
 			return "unsafe.Pointer", "void*", false
 		}
 		goPointee, cPointee, _ := mapCTypeToGo(pointee)
@@ -570,14 +594,27 @@ func (g *Generator) mapCTypeStringToGo(cType string) string {
 	return cType
 }
 
-func (g *Generator) mapToFFIType(goType, cType string) string {
+func (g *Generator) isValueStructArg(goType, cType string) (string, bool) {
+	if strings.HasSuffix(cType, "*") {
+		return "", false
+	}
 	if goType == "string" {
-		return "uintptr"
+		return "String", true
 	}
-	if strings.HasPrefix(goType, "*") {
-		return "uintptr"
+	if strings.HasSuffix(cType, "Span") {
+		return toGoType(cType), true
 	}
-	if g.isKnownStruct(goType) || strings.HasSuffix(cType, "Span") {
+	if g.isKnownStruct(goType) {
+		return toGoType(goType), true
+	}
+	return "", false
+}
+
+func (g *Generator) mapToFFIType(goType, cType string) string {
+	if structType, ok := g.isValueStructArg(goType, cType); ok {
+		return structType
+	}
+	if goType == "string" || strings.HasPrefix(goType, "*") {
 		return "uintptr"
 	}
 	if _, ok := g.callbacks[goType]; ok {
@@ -600,7 +637,7 @@ func (g *Generator) generate() {
 	buf.WriteString("// Code generated by gen; DO NOT EDIT.\n\npackage discord\n\n")
 	buf.WriteString("import \"unsafe\"\nimport \"runtime\"\nimport \"sync\"\nimport \"github.com/ebitengine/purego\"\nimport \"path/filepath\"\nimport \"os\"\nimport \"fmt\"\n\n")
 
-	buf.WriteString("var (\n\tlibHandle uintptr\n\tcallbackRegistry = make(map[uintptr]interface{})\n\tcallbackRegistryIdx uintptr\n\tcallbackMu sync.Mutex\n)\n\n")
+	buf.WriteString("var (\n\tlibHandle uintptr\n\tcallbackRegistry = make(map[uintptr]interface{})\n\tcallbackRegistryIdx uintptr\n\tcallbackMu sync.RWMutex\n\tcbOnce_freeUserData sync.Once\n\tcbPtr_freeUserData uintptr\n)\n\n")
 
 	buf.WriteString("func init() {\n\tlib, err := loadLibrary()\n\tif err != nil {\n\t\tpanic(err)\n\t}\n\tlibHandle = lib\n\tregisterFunctions()\n}\n\n")
 
@@ -687,175 +724,11 @@ func (g *Generator) generate() {
 	}
 
 	buf.WriteString("func registerCallback(cb interface{}) unsafe.Pointer {\n\tcallbackMu.Lock()\n\tdefer callbackMu.Unlock()\n\tcallbackRegistryIdx++\n\tcallbackRegistry[callbackRegistryIdx] = cb\n\treturn unsafe.Pointer(callbackRegistryIdx)\n}\n\n")
+	buf.WriteString("func gateway_freeUserData(userData uintptr) uintptr {\n\tif userData != 0 {\n\t\tcallbackMu.Lock()\n\t\tdelete(callbackRegistry, userData)\n\t\tcallbackMu.Unlock()\n\t}\n\treturn 0\n}\n\n")
+	buf.WriteString("func getFreeUserDataCallbackPtr() uintptr {\n\tcbOnce_freeUserData.Do(func() {\n\t\tcbPtr_freeUserData = purego.NewCallback(gateway_freeUserData)\n\t})\n\treturn cbPtr_freeUserData\n}\n\n")
 
-	generatedGateways := make(map[string]bool)
-
-	for _, name := range g.sortedCallbackNames() {
-		cb := g.callbacks[name]
-		if userDataVar := -1; true {
-			for i, arg := range cb.Args {
-				if strings.Contains(arg.Name, "userData") {
-					userDataVar = i
-					break
-				}
-			}
-			if userDataVar == -1 {
-				continue
-			}
-			gatewayName := "gateway_" + cb.Name
-			generatedGateways[gatewayName] = true
-			fmt.Fprintf(&buf, "func %s(", gatewayName)
-			for i := range cb.Args {
-				if i > 0 {
-					buf.WriteString(", ")
-				}
-				fmt.Fprintf(&buf, "arg%d uintptr", i)
-			}
-			buf.WriteString(")")
-			buf.WriteString(" uintptr")
-			buf.WriteString(" {\n")
-			buf.WriteString("\tcallbackMu.Lock()\n")
-			fmt.Fprintf(&buf, "\tcbRaw, ok := callbackRegistry[arg%d]\n", userDataVar)
-			buf.WriteString("\tcallbackMu.Unlock()\n")
-			buf.WriteString("\tif !ok { return 0 }\n")
-
-			fmt.Fprintf(&buf, "\tcb := cbRaw.(%s)\n", toGoType(cb.Name))
-
-			if cb.ReturnType != "" {
-				buf.WriteString("\tres_go := ")
-			} else {
-				buf.WriteString("\t")
-			}
-			buf.WriteString("cb(")
-			first := true
-			for i, arg := range cb.Args {
-				if i == userDataVar {
-					continue
-				}
-				if !first {
-					buf.WriteString(", ")
-				}
-				first = false
-				if arg.Type == "string" {
-					fmt.Fprintf(&buf, "discordStringToString((*String)(unsafe.Pointer(arg%d)))", i)
-				} else if g.isKnownStruct(arg.Type) || strings.HasSuffix(arg.CType, "Span") {
-					goArgType := toGoType(arg.Type)
-					fmt.Fprintf(&buf, "*(*%s)(unsafe.Pointer(arg%d))", goArgType, i)
-				} else if strings.HasPrefix(arg.Type, "*") {
-					goArgType := toGoType(arg.Type)
-					fmt.Fprintf(&buf, "(%s)(unsafe.Pointer(arg%d))", goArgType, i)
-				} else if arg.IsBool {
-					fmt.Fprintf(&buf, "arg%d != 0", i)
-				} else {
-					goArgType := toGoType(arg.Type)
-					fmt.Fprintf(&buf, "%s(arg%d)", goArgType, i)
-				}
-			}
-			buf.WriteString(")\n")
-			if cb.ReturnType != "" {
-				buf.WriteString("\treturn uintptr(res_go)\n")
-			} else {
-				buf.WriteString("\treturn 0\n")
-			}
-			buf.WriteString("}\n\n")
-		}
-	}
-
-	for _, sig := range slices.Sorted(maps.Keys(uniqueSigs)) {
-		cb := uniqueSigs[sig]
-		if userDataVar := -1; true {
-			for i, arg := range cb.Args {
-				if strings.Contains(arg.Name, "userData") {
-					userDataVar = i
-					break
-				}
-			}
-			if userDataVar == -1 {
-				continue
-			}
-			gatewayName := "gateway_" + sig
-			if generatedGateways[gatewayName] {
-				continue
-			}
-			generatedGateways[gatewayName] = true
-			fmt.Fprintf(&buf, "func %s(", gatewayName)
-			for i := range cb.Args {
-				if i > 0 {
-					buf.WriteString(", ")
-				}
-				fmt.Fprintf(&buf, "arg%d uintptr", i)
-			}
-			buf.WriteString(")")
-			buf.WriteString(" uintptr")
-			buf.WriteString(" {\n")
-			buf.WriteString("\tcallbackMu.Lock()\n")
-			fmt.Fprintf(&buf, "\tcbRaw, ok := callbackRegistry[arg%d]\n", userDataVar)
-			buf.WriteString("\tcallbackMu.Unlock()\n")
-			buf.WriteString("\tif !ok { return 0 }\n")
-
-			// Build the anonymous function type string
-			buf.WriteString("\tcb := cbRaw.(func(")
-			first := true
-			for i, arg := range cb.Args {
-				if i == userDataVar {
-					continue
-				}
-				if !first {
-					buf.WriteString(", ")
-				}
-				first = false
-				goArgType := toGoType(arg.Type)
-				buf.WriteString(goArgType)
-			}
-			buf.WriteString(")")
-			if cb.ReturnType != "" {
-				goRetType := toGoType(cb.ReturnType)
-				buf.WriteString(" ")
-				buf.WriteString(goRetType)
-			}
-			buf.WriteString(")\n")
-
-			if cb.ReturnType != "" {
-				buf.WriteString("\tres_go := ")
-			} else {
-				buf.WriteString("\t")
-			}
-			buf.WriteString("cb(")
-			first = true
-			for i, arg := range cb.Args {
-				if i == userDataVar {
-					continue
-				}
-				if !first {
-					buf.WriteString(", ")
-				}
-				first = false
-				if arg.Type == "string" {
-					fmt.Fprintf(&buf, "discordStringToString((*String)(unsafe.Pointer(arg%d)))", i)
-				} else if g.isKnownStruct(arg.Type) || strings.HasSuffix(arg.CType, "Span") {
-					goArgType := toGoType(arg.Type)
-					fmt.Fprintf(&buf, "*(*%s)(unsafe.Pointer(arg%d))", goArgType, i)
-				} else if strings.HasPrefix(arg.Type, "*") {
-					goArgType := toGoType(arg.Type)
-					fmt.Fprintf(&buf, "(%s)(unsafe.Pointer(arg%d))", goArgType, i)
-				} else if arg.IsBool {
-					fmt.Fprintf(&buf, "arg%d != 0", i)
-				} else {
-					goArgType := toGoType(arg.Type)
-					fmt.Fprintf(&buf, "%s(arg%d)", goArgType, i)
-				}
-			}
-			buf.WriteString(")\n")
-			if cb.ReturnType != "" {
-				buf.WriteString("\treturn uintptr(res_go)\n")
-			} else {
-				buf.WriteString("\treturn 0\n")
-			}
-			buf.WriteString("}\n\n")
-		}
-	}
-
-	buf.WriteString("func discordStringToString(ds *String) string {\n\tif ds == nil || ds.ptr == nil { return \"\" }\n\treturn string(unsafe.Slice(ds.ptr, int(ds.size)))\n}\n\n")
+	buf.WriteString("func discordStringToString(ds *String) string {\n\tif ds == nil || ds.ptr == nil || ds.size == 0 { return \"\" }\n\treturn string(unsafe.Slice(ds.ptr, int(ds.size)))\n}\n\n")
+	buf.WriteString("func discordStringToStringAndFree(ds *String) string {\n\tif ds == nil || ds.ptr == nil { return \"\" }\n\tvar res string\n\tif ds.size > 0 {\n\t\tres = string(unsafe.Slice(ds.ptr, int(ds.size)))\n\t}\n\tFree(unsafe.Pointer(ds.ptr))\n\treturn res\n}\n\n")
 	buf.WriteString("func stringToDiscordString(s string) String {\n\treturn String{\n\t\tptr: (*byte)(unsafe.Pointer(unsafe.StringData(s))),\n\t\tsize: uintptr(len(s)),\n\t}\n}\n\n")
 
 	enumNames := g.sortedEnumNames()
@@ -895,8 +768,18 @@ func (g *Generator) generate() {
 			goElem := toGoType(elem)
 			fmt.Fprintf(&buf, "type %s struct {\n\tptr *%s\n\tsize uintptr\n}\n\n", goStructName, goElem)
 			fmt.Fprintf(&buf, "func %sToSlice(s %s) []%s {\n", goStructName, goStructName, goElem)
-			buf.WriteString("\tif s.ptr == nil { return nil }\n")
+			buf.WriteString("\tif s.ptr == nil || s.size == 0 { return nil }\n")
 			buf.WriteString("\treturn unsafe.Slice(s.ptr, int(s.size))\n")
+			buf.WriteString("}\n\n")
+			fmt.Fprintf(&buf, "func %sToSliceAndFree(s %s) []%s {\n", goStructName, goStructName, goElem)
+			buf.WriteString("\tif s.ptr == nil { return nil }\n")
+			fmt.Fprintf(&buf, "\tvar out []%s\n", goElem)
+			buf.WriteString("\tif s.size > 0 {\n")
+			fmt.Fprintf(&buf, "\t\tout = make([]%s, int(s.size))\n", goElem)
+			buf.WriteString("\t\tcopy(out, unsafe.Slice(s.ptr, int(s.size)))\n")
+			buf.WriteString("\t}\n")
+			buf.WriteString("\tFree(unsafe.Pointer(s.ptr))\n")
+			buf.WriteString("\treturn out\n")
 			buf.WriteString("}\n\n")
 			fmt.Fprintf(&buf, "func sliceTo%s(s []%s) %s {\n", goStructName, goElem, goStructName)
 			fmt.Fprintf(&buf, "\tif len(s) == 0 { return %s{} }\n", goStructName)
@@ -1023,48 +906,80 @@ func (g *Generator) generate() {
 			fmt.Fprintf(&buf, "\tvar res_ret %s\n", goRetType)
 		}
 		if f.OutArg != nil {
-			goOutType := toGoType(f.OutArg.Type)
-			fmt.Fprintf(&buf, "\tvar res_out %s\n", goOutType)
+			if f.OutArg.Type == "string" {
+				buf.WriteString("\tvar res_out String\n")
+			} else if strings.HasSuffix(f.OutArg.CType, "Span") {
+				spanGoType := toGoType(f.OutArg.CType)
+				fmt.Fprintf(&buf, "\tvar res_out %s\n", spanGoType)
+			} else {
+				goOutType := toGoType(f.OutArg.Type)
+				fmt.Fprintf(&buf, "\tvar res_out %s\n", goOutType)
+			}
 		}
 		var callArgs []string
+		var keepAlives []string
 		if f.ReturnsStruct && runtime.GOARCH == "amd64" {
 			callArgs = append(callArgs, "uintptr(unsafe.Pointer(&res_ret))")
 		}
-		for _, arg := range f.Args {
+		for idx, arg := range f.Args {
 			argVar := sanitizeGoName(arg.Name)
 			if isMethod && arg.Name == f.Args[0].Name {
 				argVar = receiverName
 			}
 			if strings.Contains(arg.Name, "userDataFree") {
-				callArgs = append(callArgs, "0")
+				targetCb := g.findCallbackForUserData(f.Args, idx, "userDataFree")
+				if targetCb != nil {
+					cbVar := sanitizeGoName(targetCb.Name)
+					fmt.Fprintf(&buf, "\tvar free_%s uintptr\n\tif %s != nil { free_%s = getFreeUserDataCallbackPtr() }\n", arg.Name, cbVar, arg.Name)
+					callArgs = append(callArgs, fmt.Sprintf("free_%s", arg.Name))
+				} else {
+					callArgs = append(callArgs, "0")
+				}
 				continue
 			}
 			if strings.Contains(arg.Name, "userData") {
-				var targetCb *Arg
-				for _, a := range f.Args {
-					if _, ok := g.callbacks[a.Type]; ok {
-						targetCb = &a
-						fmt.Fprintf(&buf, "\tptr_%s := registerCallback(%s)\n", arg.Name, sanitizeGoName(a.Name))
-						callArgs = append(callArgs, fmt.Sprintf("uintptr(ptr_%s)", arg.Name))
-						break
-					}
-				}
-				if targetCb == nil {
+				targetCb := g.findCallbackForUserData(f.Args, idx, "userData")
+				if targetCb != nil {
+					cbVar := sanitizeGoName(targetCb.Name)
+					fmt.Fprintf(&buf, "\tvar ptr_%s unsafe.Pointer\n\tif %s != nil { ptr_%s = registerCallback(%s) }\n", arg.Name, cbVar, arg.Name, cbVar)
+					callArgs = append(callArgs, fmt.Sprintf("uintptr(ptr_%s)", arg.Name))
+				} else {
 					callArgs = append(callArgs, "0")
 				}
 				continue
 			}
 			targetFFIType := toGoType(g.mapToFFIType(arg.Type, arg.CType))
 			if _, ok := g.callbacks[arg.Type]; ok {
-				fmt.Fprintf(&buf, "\tcb_%s := purego.NewCallback(gateway_%s)\n", argVar, arg.Type)
+				fmt.Fprintf(&buf, "\tvar cb_%s uintptr\n\tif %s != nil { cb_%s = getGateway%s() }\n", argVar, argVar, argVar, sanitizeGoName(arg.Type))
 				callArgs = append(callArgs, fmt.Sprintf("cb_%s", argVar))
 				continue
 			}
 			if arg.Type == "string" {
 				fmt.Fprintf(&buf, "\tc_%s := stringToDiscordString(%s)\n", argVar, argVar)
-				callArgs = append(callArgs, fmt.Sprintf("uintptr(unsafe.Pointer(&c_%s))", argVar))
-			} else if g.isKnownStruct(arg.Type) || strings.HasSuffix(arg.CType, "Span") {
-				callArgs = append(callArgs, fmt.Sprintf("uintptr(unsafe.Pointer(&%s))", argVar))
+				if strings.HasSuffix(arg.CType, "*") {
+					callArgs = append(callArgs, fmt.Sprintf("uintptr(unsafe.Pointer(&c_%s))", argVar))
+					keepAlives = append(keepAlives, argVar, "&c_"+argVar)
+				} else {
+					callArgs = append(callArgs, fmt.Sprintf("c_%s", argVar))
+					keepAlives = append(keepAlives, argVar)
+				}
+			} else if strings.HasSuffix(arg.CType, "Span") {
+				spanGoType := toGoType(arg.CType)
+				fmt.Fprintf(&buf, "\tc_%s := sliceTo%s(%s)\n", argVar, spanGoType, argVar)
+				if strings.HasSuffix(arg.CType, "*") {
+					callArgs = append(callArgs, fmt.Sprintf("uintptr(unsafe.Pointer(&c_%s))", argVar))
+					keepAlives = append(keepAlives, argVar, "&c_"+argVar)
+				} else {
+					callArgs = append(callArgs, fmt.Sprintf("c_%s", argVar))
+					keepAlives = append(keepAlives, argVar)
+				}
+			} else if g.isKnownStruct(arg.Type) {
+				if strings.HasSuffix(arg.CType, "*") {
+					callArgs = append(callArgs, fmt.Sprintf("uintptr(unsafe.Pointer(&%s))", argVar))
+				} else {
+					callArgs = append(callArgs, argVar)
+				}
+				keepAlives = append(keepAlives, "&"+argVar)
 			} else if strings.HasPrefix(arg.Type, "*") {
 				callArgs = append(callArgs, fmt.Sprintf("uintptr(unsafe.Pointer(%s))", argVar))
 			} else if arg.IsBool {
@@ -1087,17 +1002,38 @@ func (g *Generator) generate() {
 			buf.WriteString(callStr)
 			buf.WriteString("\n")
 		}
+		for _, ka := range keepAlives {
+			fmt.Fprintf(&buf, "\truntime.KeepAlive(%s)\n", ka)
+		}
 		var retVars []string
 		if f.ReturnsStruct {
 			retVars = append(retVars, "res_ret")
 		}
 		if f.OutArg != nil {
-			retVars = append(retVars, "res_out")
+			if f.OutArg.Type == "string" {
+				if f.ReturnIsBool {
+					buf.WriteString("\tvar out_val string\n\tif res_c != 0 {\n\t\tout_val = discordStringToStringAndFree(&res_out)\n\t}\n")
+					retVars = append(retVars, "out_val")
+				} else {
+					retVars = append(retVars, "discordStringToStringAndFree(&res_out)")
+				}
+			} else if strings.HasSuffix(f.OutArg.CType, "Span") {
+				spanGoType := toGoType(f.OutArg.CType)
+				if f.ReturnIsBool {
+					goOutType := toGoType(f.OutArg.Type)
+					fmt.Fprintf(&buf, "\tvar out_val %s\n\tif res_c != 0 {\n\t\tout_val = %sToSliceAndFree(res_out)\n\t}\n", goOutType, spanGoType)
+					retVars = append(retVars, "out_val")
+				} else {
+					retVars = append(retVars, fmt.Sprintf("%sToSliceAndFree(res_out)", spanGoType))
+				}
+			} else {
+				retVars = append(retVars, "res_out")
+			}
 		}
 		if f.ReturnType != "" && !f.ReturnsStruct {
 			goRetType := toGoType(f.ReturnType)
 			if f.ReturnType == "string" {
-				retVars = append(retVars, "discordStringToString((*String)(unsafe.Pointer(res_c)))")
+				retVars = append(retVars, "discordStringToStringAndFree((*String)(unsafe.Pointer(res_c)))")
 			} else if f.ReturnIsBool {
 				retVars = append(retVars, "res_c != 0")
 			} else {
@@ -1126,7 +1062,155 @@ func (g *Generator) generate() {
 	fmt.Println("Generated discord.go")
 
 	// Generate OS-specific helpers
+	g.generateCallbackGateways(uniqueSigs)
 	g.generateLibraryHelpers()
+}
+
+func (g *Generator) generateCallbackGateways(uniqueSigs map[string]Callback) {
+	g.writeCallbackGatewaysFile("callbacks_windows.go", "//go:build windows", false, uniqueSigs)
+	g.writeCallbackGatewaysFile("callbacks_unix.go", "//go:build !windows", true, uniqueSigs)
+}
+
+func (g *Generator) writeCallbackGatewaysFile(filename, buildTag string, byValueStructs bool, uniqueSigs map[string]Callback) {
+	var buf bytes.Buffer
+	fmt.Fprintf(&buf, "// Code generated by gen; DO NOT EDIT.\n\n%s\n\npackage discord\n\n", buildTag)
+	buf.WriteString("import (\n\t\"sync\"\n\t\"unsafe\"\n\n\t\"github.com/ebitengine/purego\"\n)\n\n")
+
+	generatedGateways := make(map[string]bool)
+
+	writeGateway := func(gatewayName string, cb Callback, isNamed bool) {
+		userDataVar := -1
+		for i, arg := range cb.Args {
+			if strings.Contains(arg.Name, "userData") {
+				userDataVar = i
+				break
+			}
+		}
+		if userDataVar == -1 || generatedGateways[gatewayName] {
+			return
+		}
+		generatedGateways[gatewayName] = true
+
+		if isNamed {
+			fmt.Fprintf(&buf, "var (\n\tcbOnce_%s sync.Once\n\tcbPtr_%s uintptr\n)\n\n", gatewayName, gatewayName)
+			fmt.Fprintf(&buf, "func get%s() uintptr {\n\tcbOnce_%s.Do(func() {\n\t\tcbPtr_%s = purego.NewCallback(%s)\n\t})\n\treturn cbPtr_%s\n}\n\n", sanitizeGoName(gatewayName), gatewayName, gatewayName, gatewayName, gatewayName)
+		}
+
+		fmt.Fprintf(&buf, "func %s(", gatewayName)
+		for i, arg := range cb.Args {
+			if i > 0 {
+				buf.WriteString(", ")
+			}
+			if byValueStructs {
+				if structType, ok := g.isValueStructArg(arg.Type, arg.CType); ok {
+					fmt.Fprintf(&buf, "arg%d %s", i, structType)
+					continue
+				}
+			}
+			fmt.Fprintf(&buf, "arg%d uintptr", i)
+		}
+		buf.WriteString(") uintptr {\n")
+		buf.WriteString("\tcallbackMu.RLock()\n")
+		fmt.Fprintf(&buf, "\tcbRaw, ok := callbackRegistry[arg%d]\n", userDataVar)
+		buf.WriteString("\tcallbackMu.RUnlock()\n")
+		buf.WriteString("\tif !ok {\n\t\treturn 0\n\t}\n")
+
+		if isNamed {
+			fmt.Fprintf(&buf, "\tcb := cbRaw.(%s)\n", toGoType(cb.Name))
+		} else {
+			buf.WriteString("\tcb := cbRaw.(func(")
+			first := true
+			for i, arg := range cb.Args {
+				if i == userDataVar {
+					continue
+				}
+				if !first {
+					buf.WriteString(", ")
+				}
+				first = false
+				buf.WriteString(toGoType(arg.Type))
+			}
+			buf.WriteString(")")
+			if cb.ReturnType != "" {
+				buf.WriteString(" ")
+				buf.WriteString(toGoType(cb.ReturnType))
+			}
+			buf.WriteString(")\n")
+		}
+
+		if cb.ReturnType != "" {
+			buf.WriteString("\tres_go := ")
+		} else {
+			buf.WriteString("\t")
+		}
+		buf.WriteString("cb(")
+		first := true
+		for i, arg := range cb.Args {
+			if i == userDataVar {
+				continue
+			}
+			if !first {
+				buf.WriteString(", ")
+			}
+			first = false
+			if arg.Type == "string" {
+				if byValueStructs && !strings.HasSuffix(arg.CType, "*") {
+					fmt.Fprintf(&buf, "discordStringToStringAndFree(&arg%d)", i)
+				} else {
+					fmt.Fprintf(&buf, "discordStringToStringAndFree((*String)(unsafe.Pointer(arg%d)))", i)
+				}
+			} else if strings.HasSuffix(arg.CType, "Span") {
+				spanGoType := toGoType(arg.CType)
+				if byValueStructs && !strings.HasSuffix(arg.CType, "*") {
+					fmt.Fprintf(&buf, "%sToSliceAndFree(arg%d)", spanGoType, i)
+				} else {
+					fmt.Fprintf(&buf, "%sToSliceAndFree(*(*%s)(unsafe.Pointer(arg%d)))", spanGoType, spanGoType, i)
+				}
+			} else if g.isKnownStruct(arg.Type) {
+				if byValueStructs && !strings.HasSuffix(arg.CType, "*") {
+					fmt.Fprintf(&buf, "arg%d", i)
+				} else {
+					goArgType := toGoType(arg.Type)
+					fmt.Fprintf(&buf, "*(*%s)(unsafe.Pointer(arg%d))", goArgType, i)
+				}
+			} else if strings.HasPrefix(arg.Type, "*") {
+				goArgType := toGoType(arg.Type)
+				fmt.Fprintf(&buf, "(%s)(unsafe.Pointer(arg%d))", goArgType, i)
+			} else if arg.IsBool {
+				fmt.Fprintf(&buf, "arg%d != 0", i)
+			} else {
+				goArgType := toGoType(arg.Type)
+				fmt.Fprintf(&buf, "%s(arg%d)", goArgType, i)
+			}
+		}
+		buf.WriteString(")\n")
+		if cb.ReturnType != "" {
+			buf.WriteString("\treturn uintptr(res_go)\n")
+		} else {
+			buf.WriteString("\treturn 0\n")
+		}
+		buf.WriteString("}\n\n")
+	}
+
+	for _, name := range g.sortedCallbackNames() {
+		cb := g.callbacks[name]
+		writeGateway("gateway_"+cb.Name, cb, true)
+	}
+	for _, sig := range slices.Sorted(maps.Keys(uniqueSigs)) {
+		cb := uniqueSigs[sig]
+		writeGateway("gateway_"+sig, cb, false)
+	}
+
+	formatted, err := format.Source(buf.Bytes())
+	if err != nil {
+		errFile := filename + ".err"
+		_ = os.WriteFile(errFile, buf.Bytes(), 0644)
+		log.Fatalf("Warning: could not format %s: %v (wrote %s)", filename, err, errFile)
+	}
+	if err := os.WriteFile(filename, formatted, 0644); err != nil {
+		log.Fatalf("Error writing %s: %v", filename, err)
+	}
+	fmt.Printf("Generated %s\n", filename)
 }
 
 func (g *Generator) generateLibraryHelpers() {
@@ -1139,6 +1223,30 @@ func (g *Generator) generateLibraryHelpers() {
 	if err := os.WriteFile("load_unix.go", unixBuf, 0644); err != nil {
 		log.Fatalf("Error writing load_unix.go: %v", err)
 	}
+}
+
+func (g *Generator) findCallbackForUserData(args []Arg, userDataIdx int, suffix string) *Arg {
+	argName := args[userDataIdx].Name
+	if prefix, ok := strings.CutSuffix(argName, "__"+suffix); ok && prefix != "" {
+		for i := range args {
+			if args[i].Name == prefix {
+				if _, isCb := g.callbacks[args[i].Type]; isCb {
+					return &args[i]
+				}
+			}
+		}
+	}
+	for i := userDataIdx - 1; i >= 0; i-- {
+		if _, isCb := g.callbacks[args[i].Type]; isCb {
+			return &args[i]
+		}
+	}
+	for i := range args {
+		if _, isCb := g.callbacks[args[i].Type]; isCb {
+			return &args[i]
+		}
+	}
+	return nil
 }
 
 func (g *Generator) isKnownStruct(name string) bool { _, ok := g.structs[name]; return ok }
