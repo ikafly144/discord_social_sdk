@@ -55,9 +55,6 @@ func (p Properties) ToMap() map[string]string {
 	result := make(map[string]string, n)
 	for i := 0; i < n; i++ {
 		k := discordStringToString(&keys[i])
-		if k == "" {
-			continue
-		}
 		result[k] = discordStringToString(&values[i])
 	}
 	return result
